@@ -11,6 +11,25 @@ Every push to `main` builds the app in Xcode Cloud and sends it to TestFlight. P
 - Don't keep `IOS_BUNDLE_ID=ca.snowd.devtest` in your local `.env` when you run `expo prebuild`, or the committed project changes to the test app ID.
 - The old Capacitor app in `mobile/` uses the same App Store ID. Never point Xcode Cloud back at it, or TestFlight would replace this app with the old one.
 
+## Google Play (Android, built on this Mac)
+
+`android/` is generated and not committed. Build a Play bundle from `native/`:
+
+```bash
+# The production public keys, as Xcode Cloud uses them (the local .env has Stripe's test key).
+eval "$(curl -fsS https://www.snowd.ca/api/app-config | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{for(const[k,v]of Object.entries(JSON.parse(s)))if(k.startsWith("EXPO_PUBLIC_")&&v)console.log(`export ${k}=${JSON.stringify(v)}`)})')"
+export EXPO_PUBLIC_APPLE_SIGN_IN=on JAVA_HOME=/opt/homebrew/opt/openjdk@21 ANDROID_HOME=~/Library/Android/sdk
+CI=1 npx expo prebuild --platform android --clean --no-install
+cd android && ./gradlew bundleRelease   # → app/build/outputs/bundle/release/app-release.aab
+```
+
+- Raise `expo.android.versionCode` in `app.json` for every upload; Play refuses a number it has seen.
+- Signing: `app.config.ts` signs release builds with the upload key in `~/.snowd-android/` (`snowd-upload.jks` + `signing.properties`, never committed). Google re-signs with the Play app signing key. If the upload key is lost, ask Play Console for an upload key reset.
+- Google sign-in on Android uses the phone's account picker (`@react-native-google-signin/google-signin`, Android only; `react-native.config.js` and `package.json` keep it out of the iOS build). The Android OAuth client for `ca.snowd.app` in Google Cloud Console must list the SHA-1 of the upload key and of the Play app signing key (Play Console → Test and release → App integrity).
+- Maps on Android need `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` at prebuild time (it goes into the manifest).
+- Push notifications on Android need Firebase's `google-services.json`; set `GOOGLE_SERVICES_JSON=<path>` before prebuild. Without it the app works but can't receive pushes.
+- Store text and Data safety answers: `store/play-listing.md`. Graphics: `python3 store/compose_play.py`.
+
 ## Expo Application Services (optional)
 
 The rest of this page describes EAS, which adds instant over-the-air updates. It needs an Expo account.

@@ -6,6 +6,7 @@
     "@expo-google-fonts/instrument-sans": "^0.4.2",
     "@expo-google-fonts/space-grotesk": "^0.4.1",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-google-signin/google-signin": "^17.0.0",
     "@stripe/stripe-react-native": "0.81.0",
     "expo": "~58.0.23",
     "expo-apple-authentication": "~58.0.2",
@@ -66,7 +67,12 @@
     "autolinking": {
       "searchPaths": [
         "./node_modules"
-      ]
+      ],
+      "ios": {
+        "exclude": [
+          "@react-native-google-signin/google-signin"
+        ]
+      }
     }
   }
 }

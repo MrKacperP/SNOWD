@@ -13,6 +13,7 @@ import { PENGUIN, WORDMARK } from "~/components/brand";
 import { BigButton, ScalePress } from "~/components/kit";
 import { Icon, Notice } from "~/components/ui";
 import { friendlyAuthError, useAuth } from "~/context/auth";
+import { nativeGoogleSignIn } from "~/lib/nativeGoogle";
 import { ds, family } from "~/lib/theme";
 
 WebBrowser.maybeCompleteAuthSession();
@@ -171,11 +172,19 @@ export default function Login() {
     <ScalePress
       haptic="light"
       accessibilityLabel="Continue with Google"
-      accessibilityState={{ disabled: !request || !!busy, busy: busy === "google" }}
-      disabled={!request || !!busy}
+      accessibilityState={{ disabled: (!request && !nativeGoogleSignIn) || !!busy, busy: busy === "google" }}
+      disabled={(!request && !nativeGoogleSignIn) || !!busy}
       onPress={() => {
         setError("");
         setBusy("google");
+        if (nativeGoogleSignIn) {
+          // Android: the phone's account picker (Google refuses the browser flow there).
+          void nativeGoogleSignIn()
+            .then((token) => (token ? signInWithGoogleToken(token) : undefined))
+            .catch((e) => setError(friendlyAuthError(e)))
+            .finally(() => setBusy(""));
+          return;
+        }
         void promptGoogle();
       }}
       style={styles.alt}

@@ -44,7 +44,14 @@
         "ACCESS_FINE_LOCATION",
         "CAMERA"
       ],
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 1,
+      "blockedPermissions": [
+        "android.permission.WRITE_CONTACTS",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ]
     },
     "plugins": [
       "expo-router",
@@ -87,13 +94,17 @@
           "ios": {
             "useFrameworks": "dynamic",
             "deploymentTarget": "16.4"
+          },
+          "android": {
+            "extraProguardRules": "-dontwarn com.stripe.android.pushProvisioning.**"
           }
         }
       ],
       [
         "expo-audio",
         {
-          "microphonePermission": "SNOWD uses the microphone to record voice messages in chat."
+          "microphonePermission": "SNOWD uses the microphone to record voice messages in chat.",
+          "enableBackgroundPlayback": false
         }
       ],
       [
