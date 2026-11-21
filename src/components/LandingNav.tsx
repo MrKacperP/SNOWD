@@ -12,10 +12,12 @@ const menus: { label: string; items: MenuItem[] }[] = [
     { label: "Find a shoveler", href: "/signup?role=client", note: "Book help for your driveway" },
     { label: "Try the live demo", href: "#demo", note: "See the app before you sign up" },
     { label: "Pricing & payments", href: "#faq", note: "Up-front prices, no surprises" },
+    { label: "Android early access", href: "/android", note: "Test the app before it’s on Google Play" },
   ] },
   { label: "Shovelers", items: [
     { label: "Become a shoveler", href: "/signup?role=operator", note: "Earn clearing snow nearby" },
     { label: "How earning works", href: "#earn", note: "Pick jobs, get paid same day" },
+    { label: "Android early access", href: "/android", note: "Test the app before it’s on Google Play" },
   ] },
   { label: "Help", items: [
     { label: "Help centre", href: "#faq", note: "Answers to common questions" },
