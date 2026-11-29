@@ -87,8 +87,8 @@ export default function Profile() {
       }
     : missing.length
       ? { title: `Profile ${percent}% complete`, caption: `Add your ${missing.map(([label]) => label.toLowerCase()).join(", ")}.`, icon: "person.crop.circle.badge.plus", color: colors.accent, soft: colors.accentSoft, path: missing[0][2], progress: percent }
-      : !transcript
-        ? { title: "Student? Upload your transcript", caption: "Confirm you’re a student and get better promotions.", icon: "graduationcap.fill", color: colors.accent, soft: colors.accentSoft, path: "/settings/verification" }
+      : operator && !transcript
+        ? { title: "Student? Get the Student badge", caption: "Upload your transcript so customers can see you’re a student.", icon: "graduationcap.fill", color: colors.accent, soft: colors.accentSoft, path: "/settings/verification" }
         : null;
   const name = (operator && profile?.businessName) || profile?.displayName || "Your profile";
   const place = [profile?.city, profile?.province].filter(Boolean).join(", ");

@@ -244,8 +244,8 @@ export default function ProfilePage() {
         }
       : missing.length
         ? { icon: User, title: `Profile ${percent}% complete`, caption: `Add your ${missing.map((field) => field.label).join(", ")}.`, href: "", progress: percent }
-        : !transcript
-          ? { icon: GraduationCap, title: "Student? Upload your transcript", caption: "Confirm you’re a student and get better promotions.", href: "/dashboard/settings?tab=verification", progress: null }
+        : isOperator && !transcript
+          ? { icon: GraduationCap, title: "Student? Get the Student badge", caption: "Upload your transcript so customers can see you’re a student.", href: "/dashboard/settings?tab=verification", progress: null }
           : null;
 
   const nudgeBody = nudge && (

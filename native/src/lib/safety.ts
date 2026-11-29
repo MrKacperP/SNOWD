@@ -41,7 +41,7 @@ async function setBlock(uid: string, otherId: string, block: boolean) {
 }
 
 /** Shows a list of choices; iOS gets a native action sheet. */
-function choose(title: string, options: { label: string; destructive?: boolean; run: () => void }[]) {
+export function choose(title: string, options: { label: string; destructive?: boolean; run: () => void }[]) {
   if (Platform.OS === "ios") {
     ActionSheetIOS.showActionSheetWithOptions(
       { title, options: [...options.map((o) => o.label), "Cancel"], cancelButtonIndex: options.length, destructiveButtonIndex: options.flatMap((o, i) => (o.destructive ? [i] : [])) },

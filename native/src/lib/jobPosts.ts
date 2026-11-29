@@ -72,6 +72,24 @@ export function acceptPost(postId: string) {
   return api<{ jobId: string; chatId: string }>("/api/job-posts/accept", { postId, requestId: requestId() });
 }
 
+/** Why an operator reports a job post; keys match /api/job-posts/report. */
+export const POST_REPORT_REASONS = [
+  { label: "Inappropriate or offensive content", type: "inappropriate-content" },
+  { label: "Scam or fraud", type: "fraud" },
+  { label: "Unsafe request", type: "safety" },
+  { label: "Something else", type: "other" },
+] as const;
+
+/** Sends a job post to the review team and hides it from this operator's board. */
+export function reportPost(postId: string, reason: string, details = "") {
+  return api("/api/job-posts/report", { postId, action: "report", reason, details });
+}
+
+/** Blocks the homeowner behind a post: their posts disappear and neither can message the other. */
+export function blockPoster(postId: string) {
+  return api("/api/job-posts/report", { postId, action: "block" });
+}
+
 export function cancelPost(postId: string) {
   return api("/api/job-posts/cancel", { postId });
 }

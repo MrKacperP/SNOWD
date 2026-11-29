@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { Stack, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, Text, View } from "react-native";
+import { Alert, Platform, Pressable, Text, View } from "react-native";
 import Animated, { FadeInDown, FadeOut, LinearTransition } from "react-native-reanimated";
 import type { BoardPost } from "@/lib/jobPosts";
 import { SERVICE_LABELS } from "@/lib/types";
@@ -10,7 +10,8 @@ import { TabHeader } from "~/components/TabHeader";
 import { Badge, Button, Card, Empty, Icon, Notice, Screen, SwipeTabs } from "~/components/ui";
 import { useAuth } from "~/context/auth";
 import { money } from "~/lib/format";
-import { acceptPost, ago, useBoard, whenLabel } from "~/lib/jobPosts";
+import { acceptPost, ago, blockPoster, POST_REPORT_REASONS, reportPost, useBoard, whenLabel } from "~/lib/jobPosts";
+import { choose } from "~/lib/safety";
 import { colors, space, type } from "~/lib/theme";
 
 const SIZE: Record<string, string> = { small: "Small driveway", medium: "Medium driveway", large: "Large driveway", commercial: "Commercial lot" };
@@ -56,6 +57,7 @@ export default function Board() {
                     router.push(`/job/${jobId}`);
                   }}
                   onSkip={() => setHidden((h) => new Set(h).add(post.id))}
+                  onBlocked={() => void reload()}
                   onGone={() => {
                     remove(post.id);
                     void reload();
@@ -78,7 +80,45 @@ function timeLeft(expiresAt: number, now = Date.now()) {
   return h < 24 ? `${h} h left` : `${Math.round(h / 24)} d left`;
 }
 
-function PostCard({ post, onTaken, onGone, onSkip }: { post: BoardPost; onTaken: (jobId: string) => void; onGone: () => void; onSkip: () => void }) {
+/** The card's "…" menu: report the post to the review team, or block whoever posted it. */
+function postMenu(post: BoardPost, onSkip: () => void, onBlocked: () => void) {
+  const send = (reason: string, details: string) =>
+    void reportPost(post.id, reason, details)
+      .then(() => {
+        onSkip();
+        Alert.alert("Thanks for telling us", "Our team reviews every report within 24 hours and removes posts that break the rules. You won’t see this post again.");
+      })
+      .catch((e) => Alert.alert("Report not sent", e instanceof Error ? e.message : "Check your connection and try again."));
+  const report = () =>
+    choose("Why are you reporting this job?", POST_REPORT_REASONS.map((r) => ({
+      label: r.label,
+      run: () =>
+        Platform.OS === "ios"
+          ? Alert.prompt("Anything else we should know?", "Optional. Add details to help our team review this.", [
+              { text: "Cancel", style: "cancel" },
+              { text: "Send report", onPress: (details?: string) => send(r.type, details || "") },
+            ], "plain-text")
+          : send(r.type, ""),
+    })));
+  const block = () =>
+    Alert.alert("Block this homeowner?", "You won’t see their job posts, and neither of you can message the other. You can unblock them from a chat or their profile later.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Block",
+        style: "destructive",
+        onPress: () =>
+          void blockPoster(post.id)
+            .then(() => { onSkip(); onBlocked(); })
+            .catch((e) => Alert.alert("Couldn’t block", e instanceof Error ? e.message : "Check your connection and try again.")),
+      },
+    ]);
+  choose("Job post", [
+    { label: "Report this job", run: report },
+    { label: "Block this homeowner", destructive: true, run: block },
+  ]);
+}
+
+function PostCard({ post, onTaken, onGone, onSkip, onBlocked }: { post: BoardPost; onTaken: (jobId: string) => void; onGone: () => void; onSkip: () => void; onBlocked: () => void }) {
   const [busy, setBusy] = useState(false);
   const areas = post.serviceTypes.map((s) => SERVICE_LABELS[s]);
   const km = post.distanceKm == null ? null : post.distanceKm < 10 ? post.distanceKm.toFixed(1) : String(Math.round(post.distanceKm));
@@ -115,6 +155,9 @@ function PostCard({ post, onTaken, onGone, onSkip }: { post: BoardPost; onTaken:
           <Text style={type.caption}>you earn · {post.paymentMethod === "credit" ? "paid by card" : "paid in cash"}</Text>
         </View>
         <View style={{ alignItems: "flex-end", gap: 6 }}>
+          <Pressable hitSlop={12} accessibilityRole="button" accessibilityLabel="Report or block" onPress={() => postMenu(post, onSkip, onBlocked)} style={{ minHeight: 28, minWidth: 36, alignItems: "flex-end", justifyContent: "center" }}>
+            <Icon name="ellipsis" size={18} color={colors.muted} />
+          </Pressable>
           {km ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: colors.surfaceAlt }}>
               <Icon name="location.fill" size={12} color={colors.ink} />

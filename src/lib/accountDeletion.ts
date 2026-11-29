@@ -1,4 +1,4 @@
-import { FieldValue, type Firestore, type Query } from "firebase-admin/firestore";
+import { FieldValue, Timestamp, type Firestore, type Query } from "firebase-admin/firestore";
 import type { Auth } from "firebase-admin/auth";
 
 type Bucket = { deleteFiles(options: { prefix: string }): Promise<unknown> };
@@ -26,7 +26,36 @@ async function eraseQuery(db: Firestore, query: Query) {
   }
 }
 
-/** Only called after an administrator reviews retention and provider revocation.
+const SELF_SERVICE_RETENTION = "Self-service deletion: job, payment and claim records are kept for accounting, tax and dispute history.";
+
+/**
+ * Deletes the signed-in person's account as soon as they confirm (App Store Guideline 5.1.1(v)).
+ * Accounts with open jobs, held payments, open claims or staff access can't be erased yet: those
+ * stay recorded as a request for support, and the person is told why.
+ */
+export async function selfServiceAccountDeletion({ db, auth, bucket, uid, email, appleRevocationReported }: {
+  db: Firestore; auth: Auth; bucket: Bucket; uid: string; email: string | null; appleRevocationReported: boolean;
+}): Promise<{ status: "completed" | "requested"; reason?: string }> {
+  const request = db.doc(`accountDeletionRequests/${uid}`);
+  const existing = (await request.get()).data();
+  if (existing?.status === "completed") return { status: "completed" };
+  if (!existing) await request.set({ uid, email, status: "requested", requestedAt: FieldValue.serverTimestamp(), dueAt: Timestamp.fromMillis(Date.now() + 30 * 86400000), source: "self-service", appleRevocationReported });
+  else await request.update({ appleRevocationReported, updatedAt: FieldValue.serverTimestamp() });
+  const review = await deletionReview(db, auth, uid);
+  const blocker = review.profile?.role === "admin" || review.profile?.role === "employee"
+    ? "Staff accounts are removed by support."
+    : review.activeJobs.length ? "You have a job or payment that isn't finished yet. Support will delete your account once it's settled."
+      : review.openClaims.length ? "You have an open claim. Support will delete your account once it's resolved."
+        : review.appleLinked && !appleRevocationReported ? "Your account uses Sign in with Apple. Delete it from the SNOWD iPhone app, or support will finish it for you." : "";
+  if (blocker) {
+    await request.update({ blocker });
+    return { status: "requested", reason: blocker };
+  }
+  await fulfilAccountDeletion({ db, auth, bucket, uid, actorUid: "self-service", retentionReason: SELF_SERVICE_RETENTION, providerRevocationConfirmed: appleRevocationReported, externalRecordsReviewed: true });
+  return { status: "completed" };
+}
+
+/** Called after an administrator reviews retention and provider revocation, or by selfServiceAccountDeletion.
  * All destructive steps are retryable. The durable request records partial failure;
  * tokens/profile are disabled before removing personal data. No financial records
  * or other participant's messages are deleted by this procedure.

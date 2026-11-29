@@ -1228,8 +1228,8 @@ export default function SettingsPage() {
             </label>
           </div>
 
-          {/* Students: a transcript confirms it and unlocks student promotions. Open to everyone. */}
-          {(
+          {/* Student shovelers: a transcript earns the Student badge customers see. */}
+          {isOperator && (
             <div className={styles.card} style={{ borderColor: "var(--accent)", background: studentTranscriptUrl ? undefined : "color-mix(in srgb, var(--accent) 6%, var(--bg-primary, #fff))" }}>
               <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent)] mb-1">For students</p>
               <h3 className="text-lg font-semibold text-[var(--ink)] mb-1 flex items-center gap-2">
@@ -1237,14 +1237,9 @@ export default function SettingsPage() {
                 {studentTranscriptUrl ? "Student transcript sent" : "Are you a student? Upload your transcript"}
               </h3>
               <p className="text-sm text-[var(--text-muted)] mb-3">
-                A photo or PDF of your transcript, latest report card or student card confirms you&apos;re a student
-                {isOperator ? " to customers" : ""} and gets you better promotions.
+                Optional. A photo or PDF of your transcript, latest report card or student card adds a Student badge
+                to your profile, so customers can see you&apos;re a student.
               </p>
-              <ul className="mb-4 space-y-1.5 text-sm text-[var(--ink)]">
-                <li className="flex items-center gap-2"><CheckCircle className="w-4 h-4 text-[var(--accent)]" /> Student promotions and lower fees</li>
-                {isOperator && <li className="flex items-center gap-2"><CheckCircle className="w-4 h-4 text-[var(--accent)]" /> A Student badge on your profile</li>}
-                {isOperator && <li className="flex items-center gap-2"><CheckCircle className="w-4 h-4 text-[var(--accent)]" /> Shown first to customers who want to hire students</li>}
-              </ul>
 
               {/* Current status */}
               <div className="flex items-center gap-2 mb-4">

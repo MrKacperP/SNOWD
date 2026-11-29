@@ -8,6 +8,7 @@ import { ASAP_POST_HOURS, isPostLive, OFFER_MAX, OFFER_MIN, postMismatch, toBoar
 import { SHOVELING_SERVICES, SERVICE_LABELS, type ClientProfile, type OperatorProfile, type ServiceType } from "@/lib/types";
 import { OrderError, orderFailure, orderUser, parseSchedule, validId } from "@/lib/workOrderServer";
 import type { MarketplacePolicy } from "@/lib/admin/pricing";
+import { blockedWith } from "@/lib/userBlocks";
 
 const BOOKABLE = SHOVELING_SERVICES.map(([value]) => value as ServiceType);
 const money = (n: number) => `$${n % 1 ? n.toFixed(2) : n}`;
@@ -31,9 +32,14 @@ export async function GET(request: NextRequest) {
     const operator = { ...me, uid } as OperatorProfile;
     const snap = await db.collection("jobPosts").where("status", "==", "open").get();
     const now = Date.now();
-    const board = snap.docs
+    const live = snap.docs
       .map((d) => ({ ...d.data(), id: d.id }) as JobPost)
-      .filter((p) => isPostLive(p, now) && p.clientId !== uid && !postMismatch(p, operator))
+      .filter((p) => isPostLive(p, now) && p.clientId !== uid && !postMismatch(p, operator));
+    // Leave out homeowners blocked either way, and posts this operator reported.
+    const blocked = await blockedWith(db, uid, live.map((p) => p.clientId));
+    const reported = live.length ? await db.getAll(...live.map((p) => db.doc(`jobPostReports/${p.id}_${uid}`))) : [];
+    const board = live
+      .filter((p, i) => !blocked.has(p.clientId) && !reported[i]?.exists)
       .map((p) => toBoardPost(p, operator));
     // Soonest needed first (ASAP before scheduled), then nearest.
     board.sort((a, b) => (a.scheduledAt || 0) - (b.scheduledAt || 0) || (a.distanceKm ?? 9999) - (b.distanceKm ?? 9999));
@@ -116,9 +122,11 @@ export async function POST(request: NextRequest) {
     };
 
     // Everyone who could accept it hears about it, like a ride request going out to nearby drivers.
-    const operators = (await db.collection("users").where("role", "==", "operator").get()).docs
+    const candidates = (await db.collection("users").where("role", "==", "operator").get()).docs
       .map((d) => ({ ...d.data(), uid: d.id }) as OperatorProfile)
       .filter((o) => o.onboardingComplete !== false && !(o as { disabled?: boolean }).disabled && !postMismatch({ ...post, lat: location.lat!, lng: location.lng! }, o));
+    const blocked = await blockedWith(db, uid, candidates.map((o) => o.uid));
+    const operators = candidates.filter((o) => !blocked.has(o.uid));
 
     const when = schedule.scheduleMode === "asap" ? "ASAP" : new Intl.DateTimeFormat("en-CA", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: schedule.scheduleTimezone }).format((schedule.scheduledDate as Timestamp).toMillis());
     const title = `New job near you · ${money(offer)}`;

@@ -7,6 +7,7 @@ import { hasScheduleConflict } from "@/lib/workOrders";
 import { SERVICE_LABELS, type Job, type OperatorProfile } from "@/lib/types";
 import { OrderError, orderEvent, orderFailure, orderUser, pairChatId, validId } from "@/lib/workOrderServer";
 import { sendWorkOrderEmail } from "@/lib/emailNotifications";
+import { blockedWith } from "@/lib/userBlocks";
 
 /**
  * An operator takes a homeowner's job post. The first one wins: the post closes and becomes a
@@ -22,6 +23,7 @@ export async function POST(request: NextRequest) {
 
     // Card readiness is checked with Stripe, which can't happen inside the transaction.
     const peek = (await db.doc(`jobPosts/${body.postId}`).get()).data() as JobPost | undefined;
+    if (peek && (await blockedWith(db, uid, [peek.clientId])).size) throw new OrderError("This job post is no longer available.", 403);
     if (peek?.paymentMethod === "credit") {
       const me = (await db.doc(`users/${uid}`).get()).data() as OperatorProfile | undefined;
       if (!(await verifyCardPaymentReadiness(uid, me?.stripeConnectAccountId).catch(() => false)))
