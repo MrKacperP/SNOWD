@@ -112,7 +112,22 @@ export default function Find() {
             automaticallyAdjustContentInsets={false}
             contentContainerStyle={{ paddingTop: space.md, paddingHorizontal: space.lg, paddingBottom: insets.bottom + 100, gap: space.md }}
             {...scrollProps}
-            ListHeaderComponent={<View>{indicator}</View>}
+            ListHeaderComponent={
+              <View style={{ gap: space.md }}>
+                {indicator}
+                {/* The other way to book: name a price and let nearby shovelers come to you. */}
+                <Pressable accessibilityRole="button" accessibilityLabel="Post a job with your own price instead" onPress={() => router.push("/post-job")} style={({ pressed }) => [styles.card, { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: space.md }, pressed && { transform: [{ scale: 0.98 }] }]}>
+                  <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accentSoft, alignItems: "center", justifyContent: "center" }}>
+                    <Icon name="megaphone.fill" size={18} color={colors.accent} />
+                  </View>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={type.headline}>Post a job instead</Text>
+                    <Text style={type.caption}>Set your price. Nearby shovelers get notified.</Text>
+                  </View>
+                  <Icon name="chevron.right" size={14} color={colors.muted} />
+                </Pressable>
+              </View>
+            }
             ListEmptyComponent={loading ? <CardSkeletons count={4} /> : <Empty icon="person.2.slash" title={error || "No shovelers serve this area yet"} body={error ? undefined : onlyNearby ? "Turn off “Serves my address” to see everyone nearby." : "Check back soon, new shovelers join every week."} />}
             renderItem={({ item }) => <OperatorCard policy={policy} op={item} profile={profile} onOpen={() => router.push(`/operator/${item.uid}`)} onBook={() => router.push(`/book/${item.uid}`)} />}
           />

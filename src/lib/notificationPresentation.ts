@@ -8,6 +8,7 @@ export type NotificationRecord = {
   jobId?: string;
   chatId?: string;
   operatorId?: string;
+  postId?: string;
 };
 
 export type NotificationKind = "message" | "order" | "payment" | "account" | "invite";
@@ -65,6 +66,9 @@ export function presentNotification(item: NotificationRecord): NotificationView 
   if (item.type === "message") {
     const sender = item.title?.match(/^New message from (.+)$/i)?.[1]?.trim();
     return { kind: "message", title: sender ? `${sender} messaged you` : "New message", detail: item.preview || item.message || "", action: "Reply", href: chatHref, needsAction: false, art: "message" };
+  }
+  if (item.type === "job-post") {
+    return { kind: "order", title: item.title || "New job near you", detail: item.message || "A homeowner nearby posted a job.", action: "Open the app", href: "/dashboard", needsAction: true, art: "request" };
   }
   if (item.type === "booking-invite") {
     return { kind: "invite", title: "Operator available nearby", detail: item.message || "An operator near you can take bookings.", action: "View operator", href: item.operatorId ? `/dashboard/find?operator=${encode(item.operatorId)}` : "/dashboard/find", needsAction: false, art: "nearby" };

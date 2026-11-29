@@ -56,6 +56,8 @@ function RootNavigator() {
           <Stack.Screen name="invite/[uid]" options={{ title: "", headerShown: false }} />
           {/* The sheet draws its own title row: iOS floats a native header over the first card in a sheet. */}
           <Stack.Screen name="book/[uid]" options={{ title: "Request service", presentation: "modal", headerShown: false }} />
+          <Stack.Screen name="post-job" options={{ title: "Post a job", presentation: "modal", headerShown: false }} />
+          <Stack.Screen name="posts" options={{ title: "Job posts" }} />
           <Stack.Screen name="notifications" options={{ title: "Updates" }} />
           {SETTINGS_SCREENS.map((name) => (
             <Stack.Screen key={name} name={`settings/${name}`} options={{ title: "" }} />

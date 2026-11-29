@@ -3,12 +3,13 @@ import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import type { SymbolViewProps } from "expo-symbols";
 import { useEffect, useState, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, { Easing, FadeIn, ZoomIn, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { jobDisplayPrice } from "@/lib/marketplacePricing";
 import { SERVICE_LABELS, type Job } from "@/lib/types";
 import { orderNumber } from "@/lib/workOrders";
 import { personName, type Person } from "~/lib/data";
+import { cancelPost, whenLabel, type MyPost } from "~/lib/jobPosts";
 import { money } from "~/lib/format";
 import { brand, ds, family, gap, gradient, stepColor, tap } from "~/lib/theme";
 import { useAppTheme } from "~/lib/appearance";
@@ -16,6 +17,7 @@ import { PENGUIN, Skeleton, Snowfall } from "./brand";
 import { useJobActions } from "./JobActions";
 import { BigButton, ScalePress, Surface } from "./kit";
 import { ORDER_STEPS, ProgressBar, stepIndex } from "./OrderProgress";
+import { Pulse, timeLeft } from "./PendingPost";
 import { Avatar, Icon, Notice } from "./ui";
 
 type SymbolName = SymbolViewProps["name"];
@@ -263,6 +265,76 @@ export function ActiveJobCard({ job, uid, other, onFinished, celebrate, onDismis
   );
 }
 
+/**
+ * A homeowner's live job post, drawn as the same work-order widget as a booking: step 1
+ * "Requested" in its colour, the progress bar, and what happens next. It stays pending until a
+ * shoveler accepts, when it becomes a real work order and this card is replaced by that one.
+ */
+export function ActivePostCard({ post, onChanged }: { post: MyPost; onChanged?: () => void }) {
+  const router = useRouter();
+  const { large } = useLargeText();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const tone = stepColor("pending");
+  const services = post.serviceTypes.map((s) => SERVICE_LABELS[s] || s).join(", ") || "Snow clearing";
+  const notified = post.notifiedCount;
+  const detail = [post.address, post.city].filter(Boolean).join(", ");
+  const waiting = `${notified ? `${notified} shoveler${notified === 1 ? "" : "s"} notified` : "No shovelers nearby yet"} · ${post.scheduleMode === "scheduled" ? whenLabel(post) : timeLeft(post.expiresAt)}`;
+  const stepText = `Job posted · Step 1 of ${ORDER_STEPS.length}`;
+
+  const cancel = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await cancelPost(post.id);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      onChanged?.();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn’t cancel. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const confirm = () => {
+    void Haptics.selectionAsync();
+    const title = "Cancel this job post?";
+    const message = "Nearby shovelers will stop seeing it. Nothing has been charged.";
+    if (Platform.OS === "ios")
+      ActionSheetIOS.showActionSheetWithOptions({ title, message, options: ["Cancel post", "Keep it open"], destructiveButtonIndex: 0, cancelButtonIndex: 1 }, (i) => i === 0 && void cancel());
+    else Alert.alert(title, message, [{ text: "Keep it open", style: "cancel" }, { text: "Cancel post", style: "destructive", onPress: () => void cancel() }]);
+  };
+
+  return (
+    <Surface style={styles.card}>
+      <ScalePress depthScale={0.985} accessibilityLabel={`${stepText}. Waiting for a shoveler to accept. ${services}, ${money(post.price)}. ${detail}. ${waiting}. Open job posts`} onPress={() => router.push("/posts")} style={{ gap: 6 }}>
+        <View style={styles.cardHead}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 }}>
+            <Pulse color={tone.bar} />
+            <Text style={[styles.stepText, { color: tone.text }]}>{stepText}</Text>
+          </View>
+          <Icon name="chevron.right" size={13} color={ds.ink3} weight="bold" />
+        </View>
+        <View style={[styles.nameRow, large && { flexDirection: "column", alignItems: "flex-start", gap: 0 }]}>
+          <Text style={[styles.name, large && { flex: 0 }]} numberOfLines={large ? undefined : 1}>Waiting for a shoveler</Text>
+          <Text style={styles.amount}>{money(post.price)}</Text>
+        </View>
+        <Text style={styles.detail} numberOfLines={large ? undefined : 1}>{services} · {detail}</Text>
+        <Text style={styles.detail} numberOfLines={1}>{waiting}</Text>
+        <View style={{ marginTop: 6 }}>
+          <ProgressBar job={{ status: "pending" }} compact />
+        </View>
+      </ScalePress>
+      <Notice text={error} />
+      <View style={styles.actionRow}>
+        <BigButton title="View job post" icon="megaphone.fill" variant="soft" onPress={() => router.push("/posts")} style={{ flex: 1 }} />
+      </View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Cancel this job post" disabled={busy} onPress={confirm} style={({ pressed }) => [styles.textButton, pressed && { opacity: 0.6 }]}>
+        <Text style={[styles.textButtonLabel, { color: "#b42318" }]}>{busy ? "Cancelling…" : "Cancel post"}</Text>
+      </Pressable>
+    </Surface>
+  );
+}
+
 /* ───────────────────────────── Rows ───────────────────────────── */
 
 export type InfoItem = { key: string; icon: SymbolName; label: string; value: string; onPress?: () => void; iconColor?: string };
@@ -316,7 +388,7 @@ export function MessageCard({ title, body, tone = "white", action, hop }: { titl
 }
 
 /** A customer's main call to action when nothing is booked: one clear "Book a shoveler" button and the penguin. */
-export function BookCard({ city, onBook }: { city?: string; onBook: () => void }) {
+export function BookCard({ city, onBook, onPost }: { city?: string; onBook: () => void; onPost?: () => void }) {
   return (
     <Surface style={[styles.card, { gap: gap.x4 }]}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: gap.x3 }}>
@@ -327,6 +399,12 @@ export function BookCard({ city, onBook }: { city?: string; onBook: () => void }
         <Image source={PENGUIN} style={{ width: 58, height: 62 }} contentFit="contain" accessibilityIgnoresInvertColors />
       </View>
       <BigButton title="Book a shoveler" icon="snowflake" onPress={onBook} />
+      {/* The other way: name a price and let nearby shovelers come to you. */}
+      {onPost ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Or post a job with your own price" onPress={onPost} style={({ pressed }) => [styles.textButton, pressed && { opacity: 0.6 }]}>
+          <Text style={[styles.textButtonLabel, { color: ds.ink }]}>Or post a job with your price</Text>
+        </Pressable>
+      ) : null}
     </Surface>
   );
 }

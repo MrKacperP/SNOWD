@@ -69,7 +69,12 @@ export default function Jobs() {
             icon="list.clipboard"
             title={filter === "open" ? (operator ? "No current jobs" : "No current orders") : operator ? "No past jobs yet" : "No past orders yet"}
             body={filter === "history" ? "Finished and cancelled visits are kept here." : operator ? "New requests from customers appear here." : "Find a shoveler near you to book a visit."}
-            action={!operator && filter === "open" ? <Button title="Find a shoveler" icon="map.fill" onPress={() => router.navigate("/find")} /> : undefined}
+            action={filter === "open" ? (operator ? <Button title="Open job board" icon="megaphone.fill" onPress={() => router.navigate("/board")} /> : (
+              <View style={{ gap: 10, alignSelf: "stretch" }}>
+                <Button title="Find a shoveler" icon="map.fill" onPress={() => router.navigate("/find")} />
+                <Button title="Post a job with your price" variant="secondary" icon="megaphone" onPress={() => router.push("/post-job")} />
+              </View>
+            )) : undefined}
           />
         ) : null}
         {rest.map((group) => (

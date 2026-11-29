@@ -38,7 +38,7 @@ export function Icon({ name, size = 20, color = colors.ink, weight = "semibold" 
 }
 
 /** Tab order, so a sideways swipe on a tab's page moves to the tab next to it. */
-const TABS = (operator: boolean) => (operator ? ["/home", "/jobs", "/messages", "/profile"] : ["/home", "/jobs", "/find", "/messages", "/profile"]);
+const TABS = (operator: boolean) => (operator ? ["/home", "/jobs", "/board", "/messages", "/profile"] : ["/home", "/jobs", "/find", "/messages", "/profile"]);
 
 /** Lets the person swipe left or right on a tab's page to move between tabs, with a tap of haptics. */
 export function SwipeTabs({ tab, children }: { tab: string; children: ReactNode }) {

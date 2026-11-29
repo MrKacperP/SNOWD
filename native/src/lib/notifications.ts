@@ -65,6 +65,7 @@ export function useClearChatNotifications(uid: string | undefined, chatIds: stri
 
 /** Turns the website link a notification points at into the matching app screen. */
 export function notificationRoute(item: AppNotification): string | null {
+  if (item.type === "job-post") return "/board";
   const view = presentNotification(item);
   const href = view.href || "";
   if (href.startsWith("/dashboard/messages/")) return `/chat/${href.split("/").pop()}`;

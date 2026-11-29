@@ -220,6 +220,8 @@ export interface Job {
   orderNumber?: string;
   previousOrderId?: string;
   bookingInitiator?: string;
+  /** Set when the order came from a homeowner's open job post that this operator accepted. */
+  jobPostId?: string;
   awaitingResponseFrom?: string | null;
   scheduleProposal?: ScheduleProposal | null;
   scheduleMode?: "asap" | "scheduled";

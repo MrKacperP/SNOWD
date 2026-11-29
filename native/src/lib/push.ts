@@ -40,6 +40,7 @@ export async function unregisterPush() {
 function routeFor(data: Record<string, unknown> | undefined) {
   if (typeof data?.chatId === "string" && data.chatId) return `/chat/${data.chatId}`;
   if (typeof data?.jobId === "string" && data.jobId) return `/job/${data.jobId}`;
+  if (typeof data?.postId === "string" && data.postId) return "/board";
   return "/notifications";
 }
 

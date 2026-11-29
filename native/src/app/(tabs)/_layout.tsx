@@ -17,7 +17,7 @@ export default function TabsLayout() {
   // Profile opens account actions. Tabs are counted left to right as they show on screen.
   const [quick, setQuick] = useState<QuickTab | null>(null);
   const visible = useRef<string[]>([]);
-  visible.current = operator ? ["home", "jobs", "messages", "profile"] : ["home", "jobs", "find", "messages", "profile"];
+  visible.current = operator ? ["home", "jobs", "board", "messages", "profile"] : ["home", "jobs", "find", "messages", "profile"];
   useEffect(
     () =>
       onTabLongPress((index) => {
@@ -51,6 +51,11 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name="find" hidden={operator}>
         <NativeTabs.Trigger.Icon sf={{ default: "map", selected: "map.fill" }} md="map" />
         <NativeTabs.Trigger.Label hidden>Find</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      {/* Operators' job board: homeowners' open posts nearby, like ride requests. */}
+      <NativeTabs.Trigger name="board" hidden={!operator}>
+        <NativeTabs.Trigger.Icon sf={{ default: "megaphone", selected: "megaphone.fill" }} md="campaign" />
+        <NativeTabs.Trigger.Label hidden>Job board</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="messages">
         <NativeTabs.Trigger.Icon sf={{ default: "bubble.left.and.bubble.right", selected: "bubble.left.and.bubble.right.fill" }} md="chat" />

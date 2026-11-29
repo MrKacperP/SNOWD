@@ -115,6 +115,13 @@ service cloud.firestore {
     }
 
     // ── Jobs ───────────────────────────────────────────────────────────────
+    match /jobPosts/{postId} {
+      // A homeowner's open job post. Operators see it only through the server's job board,
+      // which leaves out the street address; creating, accepting and cancelling are server-owned.
+      allow read: if isSignedIn() && resource.data.clientId == request.auth.uid;
+      allow read: if isAdminOrEmployee();
+      allow write: if false;
+    }
     match /jobs/{jobId} {
       allow read:   if isParticipant(resource.data);
       // Booking identity, approval, scheduling and lifecycle are server-owned.

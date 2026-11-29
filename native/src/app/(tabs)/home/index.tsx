@@ -8,6 +8,7 @@ import type { Job } from "@/lib/types";
 import { isOpenOrder, orderActionNeeded } from "@/lib/workOrders";
 import {
   ActiveJobCard,
+  ActivePostCard,
   BlueHeader,
   BookCard,
   ControlRow,
@@ -19,6 +20,7 @@ import {
   type Control,
   type InfoItem,
 } from "~/components/dashboard";
+import { BigButton } from "~/components/kit";
 import { EarningsChart } from "~/components/EarningsChart";
 import { IdPrompt } from "~/components/IdPrompt";
 import { ORDER_STEPS, stepIndex } from "~/components/OrderProgress";
@@ -30,6 +32,8 @@ import { db } from "~/lib/firebase";
 import { useNotifications } from "~/lib/notifications";
 import { useAppTheme } from "~/lib/appearance";
 import { useProperties } from "~/lib/properties";
+import { useMyPosts } from "~/lib/jobPosts";
+import { postState } from "@/lib/jobPosts";
 import { idState } from "~/lib/verification";
 import { brand, ds, gap, stepColor } from "~/lib/theme";
 
@@ -52,6 +56,9 @@ export default function Home() {
   const people = usePeople(jobs.map((j) => (operator ? j.clientId : j.operatorId)));
   const { unread } = useNotifications(uid);
   const { properties, selectedLocation } = useProperties(!!uid && !operator);
+  // A homeowner's job posts still waiting for a shoveler show as their own pending widget.
+  const { posts: myPosts, reload: reloadPosts } = useMyPosts(!!uid && profile?.role === "client");
+  const pendingPosts = useMemo(() => myPosts.filter((p) => postState(p) === "open"), [myPosts]);
   // Just finished a job: its id and the success message, shown inside that job's widget for a while.
   const [celebration, setCelebration] = useState<{ jobId: string; message: string } | null>(null);
   const scrollY = useSharedValue(0);
@@ -76,7 +83,9 @@ export default function Home() {
   const picture = operator ? profile?.logoUrl || profile?.avatar : home?.photos?.[0] || homePhoto || profile?.avatar;
   // The header takes the live job's progress colour, and SNOWD blue when nothing is on the go.
   const theme = useAppTheme();
-  const headerTone = featured && theme.jobColouredHeader ? stepColor(featured.status) : undefined;
+  // A live job post with nothing else booked is the homeowner's current order: step 1, "Requested".
+  const livePost = !operator && !featured ? pendingPosts[0] : undefined;
+  const headerTone = theme.jobColouredHeader && (featured || livePost) ? stepColor(featured ? featured.status : "pending") : undefined;
 
   useEffect(() => {
     if (!celebration) return;
@@ -89,20 +98,20 @@ export default function Home() {
 
   // Only say something under the greeting when there's work on the go; "nothing booked" lives in the widget.
   const jobsLine = open.length ? `${plural(open.length, operator ? "job" : "order")} on the go` : "";
-  const status = !operator && featured ? ORDER_STEPS[stepIndex(featured)]?.client.replace(/\.$/, "") || jobsLine : jobsLine;
+  const status = !operator && featured ? ORDER_STEPS[stepIndex(featured)]?.client.replace(/\.$/, "") || jobsLine : livePost ? "Job posted · waiting for a shoveler" : jobsLine;
 
   const controls: Control[] = operator
     ? [
-        { key: "jobs", icon: "list.clipboard", label: "Jobs", onPress: () => router.navigate("/jobs") },
+        { key: "board", icon: "megaphone", label: "Job board", onPress: () => router.navigate("/board") },
         { key: "invite", icon: "qrcode", label: "Invite", onPress: () => router.push("/settings/clients") },
         { key: "prices", icon: "tag", label: "Prices", onPress: () => router.push("/settings/prices") },
         { key: "area", icon: "map", label: "Area", onPress: () => router.push("/settings/service-area") },
       ]
     : [
         { key: "book", icon: "magnifyingglass", label: "Book", onPress: () => router.navigate("/find") },
+        { key: "post", icon: "megaphone", label: "Post job", onPress: () => router.push("/posts") },
         { key: "homes", icon: "house", label: "Properties", onPress: () => router.push("/settings/properties") },
         { key: "pay", icon: "receipt", label: "Payments", onPress: () => router.push("/settings/transactions") },
-        { key: "cards", icon: "creditcard", label: "Cards", onPress: () => router.push("/settings/payments") },
       ];
 
   const info: InfoItem[] = operator
@@ -130,6 +139,7 @@ export default function Home() {
           onRefresh={() => {
             reload();
             reloadChats();
+            void reloadPosts();
           }}
         >
           <BlueHeader
@@ -141,10 +151,12 @@ export default function Home() {
                 <DashboardSkeleton />
               ) : featured ? (
                 <ActiveJobCard key={featured.id} job={featured} uid={uid} other={people[operator ? featured.clientId : featured.operatorId]} onFinished={(message, key) => onFinished(featured.id, message, key)} celebrate={celebration?.jobId === featured.id ? celebration.message : undefined} onDismiss={() => setCelebration(null)} />
+              ) : !operator && pendingPosts[0] ? (
+                <ActivePostCard key={pendingPosts[0].id} post={pendingPosts[0]} onChanged={() => void reloadPosts()} />
               ) : operator ? (
-                <MessageCard title="No active job" body="New requests will show up here, and we’ll notify you." />
+                <MessageCard title="No active job" body="New requests and nearby job posts show up here, and we’ll notify you." action={<BigButton title="Open job board" icon="megaphone.fill" variant="soft" onPress={() => router.navigate("/board")} />} />
               ) : (
-                <BookCard city={profile?.city} onBook={() => router.navigate("/find")} />
+                <BookCard city={profile?.city} onBook={() => router.navigate("/find")} onPost={() => router.push("/post-job")} />
               )
             }
           >
@@ -160,6 +172,8 @@ export default function Home() {
           </BlueHeader>
 
           <Animated.View layout={LinearTransition.duration(240)} entering={FadeIn.duration(300)} style={{ gap: gap.x4, paddingHorizontal: gap.x4, paddingTop: gap.x4 }}>
+            {/* More live job posts, as work-order widgets, pending until a shoveler accepts. */}
+            {!operator && !loading ? (featured ? pendingPosts : pendingPosts.slice(1)).map((p) => <ActivePostCard key={p.id} post={p} onChanged={() => void reloadPosts()} />) : null}
             {/* A new account's first step: get a government ID on file. */}
             {!loading ? <IdPrompt /> : null}
             {/* Quick controls come after the job: the work itself is the priority. */}
