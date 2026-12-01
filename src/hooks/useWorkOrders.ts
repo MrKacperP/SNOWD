@@ -18,15 +18,18 @@ export function useWorkOrders() {
   const [people, setPeople] = useState<Record<string, OperatorProfile>>({});
   const [loading, setLoading] = useState(true),
     [error, setError] = useState("");
+  // Depend on primitives: the profile object is replaced by every presence heartbeat, and
+  // restarting this listener bills a read for each job again.
+  const uid = user?.uid, role = profile?.role;
   useEffect(() => {
-    if (!user || !profile) return;
+    if (!uid || !role) return;
     return onSnapshot(
       query(
         collection(db, "jobs"),
         where(
-          profile.role === "operator" ? "operatorId" : "clientId",
+          role === "operator" ? "operatorId" : "clientId",
           "==",
-          user.uid,
+          uid,
         ),
       ),
       (snap) => {
@@ -41,7 +44,7 @@ export function useWorkOrders() {
         setLoading(false);
       },
     );
-  }, [user, profile]);
+  }, [uid, role]);
   useEffect(() => {
     let active = true;
     const ids = [

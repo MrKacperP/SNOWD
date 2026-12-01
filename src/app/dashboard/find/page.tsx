@@ -98,6 +98,9 @@ export default function FindOperatorsPage() {
   const [loadError, setLoadError] = useState("");
   const [retry, setRetry] = useState(0);
 
+  // Only whether a profile exists matters here. Its object changes on every presence heartbeat,
+  // which would read every operator again.
+  const hasProfile = !!clientProfile;
   // Fetch operators with same baseline criteria used by calendar booking.
   useEffect(() => {
     const fetchOperators = async () => {
@@ -115,7 +118,7 @@ export default function FindOperatorsPage() {
         setOperators(fetchedOperators);
         
         // Load user's favorites
-        if (user?.uid && clientProfile) {
+        if (user?.uid && hasProfile) {
           const userDoc = await getDoc(doc(db, "users", user.uid));
           if (userDoc.exists()) {
             const userData = userDoc.data() as ClientProfile;
@@ -130,7 +133,7 @@ export default function FindOperatorsPage() {
       }
     };
     fetchOperators();
-  }, [user?.uid, clientProfile, retry]);
+  }, [user?.uid, hasProfile, retry]);
 
   // Filter and sort
   useEffect(() => {

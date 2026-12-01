@@ -12,8 +12,10 @@ export default function NearbyClientsPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [invited, setInvited] = useState<string[]>([]);
+  // Not the whole profile: presence heartbeats replace it, and each load reads every client.
+  const uid = profile?.uid;
   useEffect(() => {
-    if (!profile) return;
+    if (!uid) return;
     let active = true;
     stripeConnectFetch("/api/operators/nearby-clients").then(async response => {
       const result = await response.json();
@@ -21,7 +23,7 @@ export default function NearbyClientsPage() {
       if (active) setClients(result.clients);
     }).catch(error => { if (active) setError(error.message || "Could not load nearby clients."); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [profile]);
+  }, [uid]);
   async function invite(clientId: string) {
     setBusy(clientId); setError("");
     try {

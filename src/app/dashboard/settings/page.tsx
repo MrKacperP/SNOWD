@@ -484,9 +484,11 @@ export default function SettingsPage() {
   }, [pathname]);
 
   // Check Stripe Connect account status
+  // Not the whole profile: presence heartbeats replace it every minute.
+  const accountId = (profile as OperatorProfile & { stripeConnectAccountId?: string })?.stripeConnectAccountId;
+  const savedStripeStatus = profile?.stripeAccountStatus;
   useEffect(() => {
     const checkStripeStatus = async () => {
-      const accountId = (profile as OperatorProfile & { stripeConnectAccountId?: string })?.stripeConnectAccountId;
       if (!accountId || !isOperator) return;
 
       try {
@@ -506,7 +508,7 @@ export default function SettingsPage() {
         if (!data.error) {
           setStripeConfigError(null);
           setStripeStatus(data);
-          if (profile?.stripeAccountStatus !== data.stripeAccountStatus) await refreshProfile();
+          if (savedStripeStatus !== data.stripeAccountStatus) await refreshProfile();
         }
       } catch (e) {
         setStripeStatus(null);
@@ -514,7 +516,7 @@ export default function SettingsPage() {
       }
     };
     checkStripeStatus();
-  }, [profile, isOperator, stripeCheckVersion, refreshProfile]);
+  }, [accountId, savedStripeStatus, isOperator, stripeCheckVersion, refreshProfile]);
 
   const handleStripeConnect = async () => {
     if (!profile?.uid || !user?.email) return;
