@@ -424,14 +424,15 @@ export function Chip({ label, selected, onPress, icon, accessibilityLabel }: { l
 
 /**
  * Two to four mutually exclusive views (List / Map). Draws as one capsule; the selected segment is
- * a solid accent pill. Put it on a GlassSurface when it floats over content.
+ * a solid accent pill. Put it on a GlassSurface when it floats over content; there its track is the
+ * same neutral wash as a chip, so the idle segment still reads as part of a control.
  */
 export function Segmented<T extends string>({ options, value, onChange }: { options: { value: T; label: string; icon?: SymbolName; accessibilityLabel?: string }[]; value: T; onChange: (next: T) => void }) {
   const { color } = useTheme();
   const onGlass = useOnGlass();
   const idle = onGlass === "dark" ? color.textOnBrand : color.text;
   return (
-    <View accessibilityRole="tablist" style={[styles.segment, !onGlass && { backgroundColor: color.surfaceSecondary }]}>
+    <View accessibilityRole="tablist" style={[styles.segment, onGlass ? styles.chipOnGlass : { backgroundColor: color.surfaceSecondary }]}>
       {options.map((o) => {
         const on = o.value === value;
         return (
