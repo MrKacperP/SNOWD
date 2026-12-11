@@ -23,7 +23,7 @@ import { useBlocked, useSafety } from "~/lib/safety";
 import { isObjectionable, OBJECTIONABLE_NOTE } from "@/lib/moderation";
 import { chooseUpload, storageName, uploadFile } from "~/lib/uploads";
 import { colors, radius, space, stepColor, type } from "~/lib/theme";
-import { GlassSurface } from "~/design";
+import { GlassSurface, textScaleCap, useAccessibilityText } from "~/design";
 
 const REACTIONS = ["👍", "❤️", "😂", "🙏", "❄️"];
 const PERSON_TYPES = ["text", "image", "voice", "file"];
@@ -36,6 +36,8 @@ export default function ChatScreen() {
   const { chatId } = useLocalSearchParams<{ chatId: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // At the accessibility sizes the header capsule only has room for the name; presence stays in its label.
+  const roomyText = useAccessibilityText();
   const { user, profile } = useAuth();
   const uid = user?.uid || "";
   const chat = useChat(chatId);
@@ -216,8 +218,9 @@ export default function ChatScreen() {
                 {otherOnline ? <View style={styles.onlineDot} /> : null}
               </View>
               <View style={{ flexShrink: 1 }}>
-                <Text style={[type.headline, { lineHeight: 20 }]} numberOfLines={1}>{personName(other)}</Text>
-                <Text style={{ fontSize: 12, lineHeight: 15, color: otherOnline ? colors.mint : colors.faint }} numberOfLines={1}>{otherOnline ? "Online now" : "Offline"}</Text>
+                {/* Navigation-bar text: stops at the chrome cap, with natural line heights so it never clips. */}
+                <Text style={[type.headline, { lineHeight: undefined }]} numberOfLines={1} maxFontSizeMultiplier={textScaleCap.chrome}>{personName(other)}</Text>
+                {roomyText ? null : <Text style={{ fontSize: 12, color: otherOnline ? colors.mint : colors.faint }} numberOfLines={1} maxFontSizeMultiplier={textScaleCap.chrome}>{otherOnline ? "Online now" : "Offline"}</Text>}
               </View>
             </Pressable>
           ),
@@ -370,6 +373,8 @@ export default function ChatScreen() {
                   accessibilityLabel="Message"
                   placeholderTextColor={colors.faint}
                   multiline
+                  // Grows with the text size up to the display cap, so the messages keep some room.
+                  maxFontSizeMultiplier={textScaleCap.display}
                   style={styles.input}
                 />
               </>
@@ -479,12 +484,12 @@ function OrderStatusBar({ job, open, onPress }: { job: Job; open: boolean; onPre
           <Icon name={open ? "snowflake" : job.status === "completed" ? "checkmark.seal.fill" : "xmark.octagon.fill"} size={15} color={tone.text} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontWeight: "800", color: tone.text, fontSize: 15 }} numberOfLines={1}>{label}</Text>
-          <Text style={[type.caption, { fontSize: 13 }]} numberOfLines={1}>Order #{orderNumber(job)} · {open ? "Active chat · tap to track" : "Messages are kept here"}</Text>
+          <Text style={{ fontWeight: "800", color: tone.text, fontSize: 15 }} numberOfLines={1} maxFontSizeMultiplier={textScaleCap.chrome}>{label}</Text>
+          <Text style={[type.caption, { fontSize: 13 }]} numberOfLines={1} maxFontSizeMultiplier={textScaleCap.chrome}>Order #{orderNumber(job)} · {open ? "Active chat · tap to track" : "Messages are kept here"}</Text>
         </View>
         <View style={[styles.statePill, { backgroundColor: open ? colors.mintSoft : colors.surfaceAlt }]}>
           <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: open ? "#22c55e" : colors.faint }} />
-          <Text style={{ fontSize: 12, fontWeight: "800", color: open ? colors.mint : colors.muted }}>{open ? "ACTIVE" : "CLOSED"}</Text>
+          <Text style={{ fontSize: 12, fontWeight: "800", color: open ? colors.mint : colors.muted }} maxFontSizeMultiplier={textScaleCap.chrome}>{open ? "ACTIVE" : "CLOSED"}</Text>
         </View>
       </View>
       {open ? <ProgressBar job={job} compact /> : null}
