@@ -20,7 +20,7 @@ import { api } from "~/lib/api";
 import { personName, useJob, usePeople } from "~/lib/data";
 import { money } from "~/lib/format";
 import { colors, radius, space, stepColor } from "~/lib/theme";
-import { BottomBar, IconButton, textScaleCap, Txt } from "~/design";
+import { BottomBar, IconButton, textScaleCap, Txt, useAccessibilityText } from "~/design";
 import { useAppTheme } from "~/lib/appearance";
 
 type IconName = Parameters<typeof Icon>[0]["name"];
@@ -28,6 +28,7 @@ type IconName = Parameters<typeof Icon>[0]["name"];
 export default function JobScreen() {
   const { jobId } = useLocalSearchParams<{ jobId: string }>();
   const router = useRouter();
+  const roomyText = useAccessibilityText();
   const { user } = useAuth();
   const uid = user?.uid || "";
   const { job, loading } = useJob(jobId);
@@ -156,7 +157,7 @@ export default function JobScreen() {
               <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                 <Avatar uri={other?.logoUrl || other?.avatar} name={personName(other)} size={42} />
                 <View style={{ flex: 1, gap: 1 }}>
-                  <Txt variant="footnote" color="textSecondary">{operator ? "Customer" : "Your shoveler"}</Txt>
+                  <Txt variant="footnote" color="textSecondary" maxFontSizeMultiplier={textScaleCap.display}>{operator ? "Customer" : "Your shoveler"}</Txt>
                   <Txt variant="headline" numberOfLines={2} maxFontSizeMultiplier={textScaleCap.display}>{personName(other)}</Txt>
                 </View>
                 <RoundAction icon="bubble.left.fill" label="Message" onPress={() => router.push(`/chat/${job.chatId}`)} />
@@ -176,20 +177,22 @@ export default function JobScreen() {
           {/* The receipt: price and payment on top, then the details in one tidy list. */}
           <Card style={{ gap: 0, padding: 0 }}>
             <View style={{ padding: space.lg, paddingBottom: 14, gap: 6 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-                <View style={{ flex: 1 }}>
-                  <Txt variant="footnote" color="textSecondary">{operator ? "You earn" : paid ? "You paid" : "Price"}</Txt>
-                  <Txt variant="metric">{money(jobDisplayPrice(job, operator))}</Txt>
+              {/* At the accessibility sizes the payment method moves under the price, and the price stops at
+                  the display cap, so neither breaks a word or a number across lines. */}
+              <View style={[{ flexDirection: "row", alignItems: "center", gap: 10 }, roomyText && { flexDirection: "column", alignItems: "flex-start" }]}>
+                <View style={roomyText ? undefined : { flex: 1 }}>
+                  <Txt variant="footnote" color="textSecondary" maxFontSizeMultiplier={textScaleCap.display}>{operator ? "You earn" : paid ? "You paid" : "Price"}</Txt>
+                  <Txt variant="metric" maxFontSizeMultiplier={textScaleCap.display}>{money(jobDisplayPrice(job, operator))}</Txt>
                 </View>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
                     <Icon name={cash ? "banknote.fill" : "creditcard.fill"} size={15} color={colors.muted} />
-                    <Txt variant="subheadStrong" color="textSecondary">{cash ? "Cash" : "Card"}</Txt>
+                    <Txt variant="subheadStrong" color="textSecondary" maxFontSizeMultiplier={textScaleCap.display}>{cash ? "Cash" : "Card"}</Txt>
                   </View>
                   <Badge label={paid ? "Paid" : held ? "On hold" : released ? "Released" : "Not paid"} tone={paid ? "green" : held ? "blue" : "gray"} />
                 </View>
               </View>
-              <Txt variant="footnote" color="textSecondary" numberOfLines={2}>{paymentHelp}</Txt>
+              <Txt variant="footnote" color="textSecondary" numberOfLines={roomyText ? undefined : 2}>{paymentHelp}</Txt>
             </View>
             <View style={styles.rule} />
             <Detail icon="calendar" label="When" value={terminalOrderDateText(job) || scheduleText(job) || orderLabel(job)} />
@@ -245,17 +248,19 @@ function RoundAction({ icon, label, onPress }: { icon: IconName; label: string; 
 }
 
 function Detail({ icon, label, value, last, onPress }: { icon: IconName; label: string; value: string; last?: boolean; onPress?: () => void }) {
+  // At the accessibility sizes the value wraps onto its own line under the label, uncut.
+  const stacked = useAccessibilityText();
   return (
     <Pressable
       accessibilityRole={onPress ? "button" : undefined}
       accessibilityLabel={`${label}: ${value}`}
       disabled={!onPress}
       onPress={onPress}
-      style={({ pressed }) => [styles.detail, last && { borderBottomWidth: 0 }, pressed && { backgroundColor: colors.surfaceAlt }]}
+      style={({ pressed }) => [styles.detail, stacked && { flexWrap: "wrap" }, last && { borderBottomWidth: 0 }, pressed && { backgroundColor: colors.surfaceAlt }]}
     >
       <Icon name={icon} size={16} color={colors.muted} />
-      <Txt variant="footnote" color="textSecondary" style={{ width: 52 }}>{label}</Txt>
-      <Txt variant={onPress ? "subheadStrong" : "subhead"} color={onPress ? "accentText" : "text"} style={{ flex: 1 }} numberOfLines={2}>{value}</Txt>
+      <Txt variant="footnote" color="textSecondary" style={stacked ? { flex: 1 } : { width: 52 }}>{label}</Txt>
+      <Txt variant={onPress ? "subheadStrong" : "subhead"} color={onPress ? "accentText" : "text"} style={stacked ? { flexBasis: "100%" } : { flex: 1 }} numberOfLines={stacked ? undefined : 2}>{value}</Txt>
       {onPress ? <Icon name="chevron.right" size={12} color={colors.muted} /> : null}
     </Pressable>
   );
