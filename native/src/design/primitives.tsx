@@ -387,8 +387,8 @@ export function Badge({ label, tone = "neutral", icon }: { label: string; tone?:
 }
 
 /**
- * A choice you can toggle (filters, services, times). Selected is filled with the accent and shows
- * a check when `icon` isn't set, so the state isn't colour-only. On glass it drops its own outline.
+ * A choice you can toggle (filters, services, times). Selected is filled with the accent, and
+ * VoiceOver hears "selected". On glass it drops its outline for a faint neutral wash.
  */
 export function Chip({ label, selected, onPress, icon, accessibilityLabel }: { label: string; selected?: boolean; onPress?: () => void; icon?: SymbolName; accessibilityLabel?: string }) {
   const { color } = useTheme();
@@ -408,7 +408,7 @@ export function Chip({ label, selected, onPress, icon, accessibilityLabel }: { l
       style={({ pressed }) => [
         styles.chip,
         continuous,
-        selected ? { backgroundColor: color.accent, borderColor: color.accent } : onGlass ? { backgroundColor: "transparent", borderColor: "transparent" } : { backgroundColor: color.surface, borderColor: color.borderStrong },
+        selected ? { backgroundColor: color.accent, borderColor: color.accent } : onGlass ? styles.chipOnGlass : { backgroundColor: color.surface, borderColor: color.borderStrong },
         pressed && { opacity: 0.75 },
       ]}
     >
@@ -503,6 +503,8 @@ const styles = StyleSheet.create({
   bottomBar: { padding: space.md, gap: space.sm },
   badge: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start", paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, minHeight: 24 },
   chip: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingVertical: 8, minHeight: 40, borderRadius: radius.pill, borderWidth: 1 },
+  // On glass a chip is a faint neutral wash, not another opaque layer.
+  chipOnGlass: { backgroundColor: "rgba(120,130,140,0.14)", borderColor: "transparent" },
   segment: { flexDirection: "row", alignSelf: "flex-start", padding: 4, gap: 4, borderRadius: radius.pill },
   segmentItem: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: space.lg, minHeight: 36, borderRadius: radius.pill },
   empty: { alignItems: "center", paddingVertical: space.huge, paddingHorizontal: space.xxl, gap: space.md },

@@ -11,11 +11,13 @@ import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CardSkeletons } from "~/components/brand";
-import { Avatar, Button, Chip, Empty, Icon, Loading, SwipeTabs, usePenguinRefresh } from "~/components/ui";
+import { Avatar, Button, Empty, Icon, Loading, SwipeTabs, usePenguinRefresh } from "~/components/ui";
 import { useAuth, type Profile } from "~/context/auth";
 import { money } from "~/lib/format";
 import { quoteFor, useOperators, type NearbyOperator } from "~/lib/operators";
-import { colors, radius, shadow, space, type } from "~/lib/theme";
+import { colors, shadow, space, type } from "~/lib/theme";
+import { Chip, elevation, fontFamily, GlassSurface, PressableScale, radius, Segmented, Surface, Txt, typeScale, useTheme } from "~/design";
+
 
 const CARD_WIDTH = Dimensions.get("window").width - 56;
 const TORONTO = { latitude: 43.6532, longitude: -79.3832 };
@@ -25,6 +27,7 @@ export default function Find() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { profile } = useAuth();
+  const { color } = useTheme();
   const { operators, loading, error, reload } = useOperators(profile);
   const [onlyNearby, setOnlyNearby] = useState(true);
   const [cardsOnly, setCardsOnly] = useState(false);
@@ -60,6 +63,28 @@ export default function Find() {
       map.current?.animateToRegion({ latitude: op.lat, longitude: op.lng, latitudeDelta: 0.06, longitudeDelta: 0.06 }, 350);
   };
 
+  const controls = (
+    <>
+      <View style={styles.titleBar}>
+        <Icon name="magnifyingglass" size={16} color={color.textSecondary} />
+        <Txt accessibilityRole="header" variant="headline" style={{ flex: 1 }} numberOfLines={1}>Shovelers near {profile?.city || "you"}</Txt>
+        <Txt variant="footnote" color="textSecondary">{loading ? "…" : `${shown.length} found`}</Txt>
+      </View>
+      <Segmented
+        value={mode}
+        onChange={setMode}
+        options={[
+          { value: "list", label: "List", icon: "list.bullet", accessibilityLabel: "List view" },
+          { value: "map", label: "Map", icon: "map.fill", accessibilityLabel: "Map view" },
+        ]}
+      />
+      <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
+        <Chip label="Serves my address" icon="mappin" selected={onlyNearby} onPress={() => { setOnlyNearby(!onlyNearby); setSelected(0); }} />
+        <Chip label="Takes cards" icon="creditcard" selected={cardsOnly} onPress={() => { setCardsOnly(!cardsOnly); setSelected(0); }} />
+      </View>
+    </>
+  );
+
   return (
     <View style={{ flex: 1 }}>
       {mode === "map" ? (
@@ -72,8 +97,8 @@ export default function Find() {
         {shown.map((op, i) =>
           typeof op.lat === "number" && typeof op.lng === "number" ? (
             <Marker key={op.uid} coordinate={{ latitude: op.lat, longitude: op.lng }} onPress={() => focus(i)} tracksViewChanges={false} accessibilityLabel={`${op.businessName || op.displayName}, ${money(quoteFor(op, profile).cash)}`}>
-              <View style={[styles.pricePin, i === selected && { backgroundColor: colors.ink }]}>
-                <Text style={{ color: i === selected ? "#fff" : colors.ink, fontWeight: "800", fontSize: 15 }}>{money(quoteFor(op, profile).cash).replace(".00", "")}</Text>
+              <View style={[styles.pricePin, i === selected && { backgroundColor: color.accent, borderColor: color.accent }]}>
+                <Text style={[typeScale.subheadStrong, { color: i === selected ? color.textOnAccent : color.text }]}>{money(quoteFor(op, profile).cash).replace(".00", "")}</Text>
               </View>
             </Marker>
           ) : null,
@@ -81,25 +106,16 @@ export default function Find() {
       </MapView>
       ) : null}
 
-      {/* Over the map it floats; in the list it's an ordinary block, and the list starts right under it. */}
-      <View style={[styles.top, { paddingTop: insets.top + 8 }, mode === "list" ? styles.topList : styles.topFloating]}>
-        <View style={styles.titleBar}>
-          <Icon name="magnifyingglass" size={16} color={colors.muted} />
-          <Text accessibilityRole="header" style={[type.headline, { flex: 1 }]} numberOfLines={1}>Shovelers near {profile?.city || "you"}</Text>
-          <Text style={type.caption}>{loading ? "…" : `${shown.length} found`}</Text>
-        </View>
-        <View style={styles.segment} accessibilityRole="tablist">
-          {(["list", "map"] as const).map((m) => (
-            <Pressable key={m} accessibilityRole="tab" accessibilityState={{ selected: mode === m }} accessibilityLabel={m === "map" ? "Map view" : "List view"} onPress={() => switchMode(m)} style={[styles.segmentItem, mode === m && styles.segmentOn]}>
-              <Icon name={m === "map" ? "map.fill" : "list.bullet"} size={14} color={mode === m ? "#fff" : colors.ink} />
-              <Text style={{ fontWeight: "800", fontSize: 15, color: mode === m ? "#fff" : colors.ink }}>{m === "map" ? "Map" : "List"}</Text>
-            </Pressable>
-          ))}
-        </View>
-        <View style={{ flexDirection: "row", gap: 8 }}>
-          <Chip label="Serves my address" icon="mappin" selected={onlyNearby} onPress={() => { setOnlyNearby(!onlyNearby); setSelected(0); }} />
-          <Chip label="Takes cards" icon="creditcard" selected={cardsOnly} onPress={() => { setCardsOnly(!cardsOnly); setSelected(0); }} />
-        </View>
+      {/* Over the map the controls float on glass (Apple's controls layer); in the list they are an
+          ordinary block on the page, and the list starts right under it. */}
+      <View style={[styles.top, { paddingTop: insets.top + space.sm }, mode === "list" ? [styles.topList, { backgroundColor: color.background, borderBottomColor: color.separator }] : styles.topFloating]}>
+        {mode === "map" ? (
+          <GlassSurface radius={radius.xl} style={styles.glassPanel}>
+            {controls}
+          </GlassSurface>
+        ) : (
+          controls
+        )}
       </View>
 
       {mode === "list" ? (
@@ -116,7 +132,7 @@ export default function Find() {
               <View style={{ gap: space.md }}>
                 {indicator}
                 {/* The other way to book: name a price and let nearby shovelers come to you. */}
-                <Pressable accessibilityRole="button" accessibilityLabel="Post a job with your own price instead" onPress={() => router.push("/post-job")} style={({ pressed }) => [styles.card, { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: space.md }, pressed && { transform: [{ scale: 0.98 }] }]}>
+                <PressableScale depthScale={0.98} accessibilityLabel="Post a job with your own price instead" onPress={() => router.push("/post-job")} style={[styles.listCard, { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: space.md }]}>
                   <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accentSoft, alignItems: "center", justifyContent: "center" }}>
                     <Icon name="megaphone.fill" size={18} color={colors.accent} />
                   </View>
@@ -125,7 +141,7 @@ export default function Find() {
                     <Text style={type.caption}>Set your price. Nearby shovelers get notified.</Text>
                   </View>
                   <Icon name="chevron.right" size={14} color={colors.muted} />
-                </Pressable>
+                </PressableScale>
               </View>
             }
             ListEmptyComponent={loading ? <CardSkeletons count={4} /> : <Empty icon="person.2.slash" title={error || "No shovelers serve this area yet"} body={error ? undefined : onlyNearby ? "Turn off “Serves my address” to see everyone nearby." : "Check back soon, new shovelers join every week."} />}
@@ -138,20 +154,22 @@ export default function Find() {
       <View style={{ position: "absolute", left: 0, right: 0, bottom: insets.bottom + 62 }}>
         <GestureDetector gesture={swipeUp}>
           <Pressable accessibilityRole="button" accessibilityLabel="Show all as a list" onPress={() => switchMode("list")} style={styles.handleWrap}>
-            <View style={styles.handle} />
-            <Text style={{ color: colors.ink, fontWeight: "800", fontSize: 13 }}>Swipe up for list</Text>
+            <GlassSurface interactive style={styles.handle}>
+              <View style={[styles.grabber, { backgroundColor: color.borderStrong }]} />
+              <Txt variant="footnote" style={{ fontFamily: fontFamily.semibold }}>Swipe up for list</Txt>
+            </GlassSurface>
           </Pressable>
         </GestureDetector>
         {loading ? (
-          <View style={[styles.card, { marginHorizontal: 28, height: 150 }]}>
+          <Surface elevation="level2" radius={radius.xl} style={{ marginHorizontal: 28, height: 150 }}>
             <Loading />
-          </View>
+          </Surface>
         ) : !shown.length ? (
-          <View style={[styles.card, { marginHorizontal: 20, alignItems: "center" }]}>
-            <Text style={type.headline}>{error || "No shovelers serve this area yet"}</Text>
-            <Text style={[type.callout, { textAlign: "center" }]}>{error ? "" : onlyNearby ? "Turn off “Serves my address” to see everyone nearby." : "Check back soon, new shovelers join every week."}</Text>
+          <Surface elevation="level2" radius={radius.xl} style={{ marginHorizontal: 20, alignItems: "center" }}>
+            <Txt variant="headline" style={{ textAlign: "center" }}>{error || "No shovelers serve this area yet"}</Txt>
+            {error ? null : <Txt variant="callout" color="textSecondary" style={{ textAlign: "center" }}>{onlyNearby ? "Turn off “Serves my address” to see everyone nearby." : "Check back soon, new shovelers join every week."}</Txt>}
             {error ? <Button title="Try again" small onPress={() => void reload()} /> : null}
-          </View>
+          </Surface>
         ) : (
           <FlatList
             ref={list}
@@ -167,7 +185,15 @@ export default function Find() {
             renderItem={({ item }) => {
               const quote = quoteFor(item, profile, undefined, policy);
               return (
-                <Pressable accessibilityRole="button" accessibilityLabel={`${item.businessName || item.displayName}, ${money(quote.cash)} cash. View profile`} onPress={() => router.push(`/operator/${item.uid}`)} style={({ pressed }) => [styles.card, { width: CARD_WIDTH }, pressed && { transform: [{ scale: 0.98 }] }]}>
+                <PressableScale
+                  depthScale={0.98}
+                  accessibilityLabel={`${item.businessName || item.displayName}, ${money(quote.cash)} cash. View profile`}
+                  // The buttons inside a card can't be reached on their own with VoiceOver, so Request is an action on the card.
+                  accessibilityActions={item.servesYou ? [{ name: "request", label: "Request service" }] : undefined}
+                  onAccessibilityAction={(e) => e.nativeEvent.actionName === "request" && router.push(`/book/${item.uid}`)}
+                  onPress={() => router.push(`/operator/${item.uid}`)}
+                  style={[styles.card, { width: CARD_WIDTH, backgroundColor: color.surface }]}
+                >
                   <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
                     <Avatar uri={item.logoUrl || item.avatar} name={item.businessName || item.displayName} size={50} />
                     <View style={{ flex: 1, gap: 2 }}>
@@ -191,7 +217,7 @@ export default function Find() {
                     <Button title="Request" icon="paperplane.fill" small style={{ flex: 1 }} disabled={!item.servesYou} onPress={() => router.push(`/book/${item.uid}`)} />
                   </View>
                   {!item.servesYou ? <Text style={[type.caption, { textAlign: "center" }]}>Doesn’t serve your address</Text> : null}
-                </Pressable>
+                </PressableScale>
               );
             }}
           />
@@ -206,7 +232,15 @@ export default function Find() {
 function OperatorCard({ op, profile, onOpen, onBook, policy }: { policy: MarketplacePolicy; op: NearbyOperator; profile: Profile; onOpen: () => void; onBook: () => void }) {
   const quote = quoteFor(op, profile, undefined, policy);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${op.businessName || op.displayName}, ${money(quote.cash)} cash. View profile`} onPress={onOpen} style={({ pressed }) => [styles.listCard, pressed && { transform: [{ scale: 0.98 }] }]}>
+    <PressableScale
+      depthScale={0.98}
+      accessibilityLabel={`${op.businessName || op.displayName}, ${money(quote.cash)} cash. View profile`}
+      // The buttons inside a card can't be reached on their own with VoiceOver, so Request is an action on the card.
+      accessibilityActions={op.servesYou ? [{ name: "request", label: "Request service" }] : undefined}
+      onAccessibilityAction={(e) => e.nativeEvent.actionName === "request" && onBook()}
+      onPress={onOpen}
+      style={styles.listCard}
+    >
       <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
         <Avatar uri={op.logoUrl || op.avatar} name={op.businessName || op.displayName} size={56} />
         <View style={{ flex: 1, gap: 3 }}>
@@ -230,22 +264,23 @@ function OperatorCard({ op, profile, onOpen, onBook, policy }: { policy: Marketp
         <Button title="Profile" variant="secondary" small style={{ flex: 1 }} onPress={onOpen} />
         <Button title={op.servesYou ? "Request" : "Not in your area"} icon={op.servesYou ? "paperplane.fill" : undefined} small style={{ flex: 2 }} disabled={!op.servesYou} onPress={onBook} />
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
   top: { paddingHorizontal: space.lg, gap: 10, zIndex: 10 },
   topFloating: { position: "absolute", left: 0, right: 0 },
-  topList: { backgroundColor: colors.bg, paddingBottom: space.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-  titleBar: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: space.lg, minHeight: 52, ...shadow, shadowOpacity: 0.12 },
-  card: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: space.lg, gap: space.md, ...shadow, shadowOpacity: 0.14, shadowRadius: 18 },
-  pricePin: { backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 8, ...shadow, shadowOpacity: 0.2 },
-  segment: { flexDirection: "row", alignSelf: "flex-start", padding: 4, gap: 4, borderRadius: radius.pill, backgroundColor: colors.surface, ...shadow, shadowOpacity: 0.12 },
-  segmentItem: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 16, minHeight: 36, borderRadius: radius.pill },
-  segmentOn: { backgroundColor: colors.ink },
-  handleWrap: { alignSelf: "center", alignItems: "center", gap: 4, marginBottom: 8, paddingHorizontal: 16, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: "rgba(255,255,255,0.92)", ...shadow },
-  handle: { width: 36, height: 5, borderRadius: 3, backgroundColor: colors.borderStrong },
-  listCard: { backgroundColor: colors.surface, borderRadius: radius.xl, padding: space.lg, gap: space.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, ...shadow },
+  topList: { paddingBottom: space.md, gap: space.md, borderBottomWidth: StyleSheet.hairlineWidth },
+  // One glass panel holds every map control, so nothing is glass-on-glass.
+  glassPanel: { padding: space.md, gap: space.md },
+  titleBar: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: space.xs, minHeight: 32 },
+  // Content floating over the map (the shoveler cards) stays solid, for legibility.
+  card: { borderRadius: radius.xl, borderCurve: "continuous", padding: space.lg, gap: space.md, ...elevation.level2 },
+  pricePin: { backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 7, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, ...shadow, shadowOpacity: 0.2 },
+  handleWrap: { alignSelf: "center", marginBottom: space.sm, minHeight: 44, justifyContent: "center" },
+  handle: { alignItems: "center", gap: 4, paddingHorizontal: space.lg, paddingVertical: 6 },
+  grabber: { width: 36, height: 5, borderRadius: 3 },
+  listCard: { backgroundColor: colors.surface, borderRadius: radius.xl, borderCurve: "continuous", padding: space.lg, gap: space.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, ...elevation.level1 },
   homePin: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.accent, borderWidth: 3, borderColor: "#fff", alignItems: "center", justifyContent: "center" },
 });
