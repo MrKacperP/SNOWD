@@ -77,7 +77,9 @@ Rules:
 - Use `<Txt variant="headline" color="textSecondary">` or spread `typeScale.x` into a style.
 - Weight lives in the font family. Don't add `fontWeight` to a brand-font style (it fakes bold or falls back to the system face).
 - Text always scales with the system text size. Never fix a text container's height; let rows wrap.
-- Only chrome that can't wrap (bars, tab labels, pills on glass) caps growth, with `maxFontSizeMultiplier={textScaleCap.chrome}` (1.4). Buttons use `textScaleCap.display` (1.6). Content is never capped.
+- Only chrome that can't wrap (bars, tab labels, pills on glass) caps growth, with `maxFontSizeMultiplier={textScaleCap.chrome}` (1.4). Buttons use `textScaleCap.display` (1.6).
+- `textScaleCap.display` also covers what can't wrap without breaking a word or a number: prices and big metrics, outlined pills and tags, day tiles, all-caps section labels, a card title that shares its row with a badge, and summary cards that open a full page (Orders, Jobs, Home). The page they open grows uncapped, so every word is still reachable at full size.
+- Body content is never capped. At `useAccessibilityText()` sizes, side-by-side layouts stack instead: avatar above name, paired tiles one above the other, a badge under its title, a docked price above its button.
 - Prices and counts use `metric` (tabular digits).
 
 ### Spacing, sizes, shape
@@ -166,7 +168,7 @@ Where glass is used today:
 - **Contrast**: text 4.5:1 on its background, control outlines 3:1 (table above). Pick roles, don't invent colours.
 - **Colour is never the only cue**: pair status colours with an icon or words (`Badge icon`, `Notice` icons, step labels).
 - **Targets**: 44 × 44 pt minimum. Small visuals get `hitSlop` up to 44.
-- **Dynamic Type**: everything scales; layouts wrap. Cap only unwrappable chrome (`textScaleCap`). Test at the largest accessibility size.
+- **Dynamic Type**: everything scales; layouts wrap or stack. Cap only what can't wrap (`textScaleCap`, see Type). Test at the largest accessibility size.
 - **Accessibility text sizes** (`useAccessibilityText()`, font scale 1.6 and up, iOS AX1+): side-by-side layouts become one column (ListRow values, job card prices, board card header and buttons), nothing truncates, and views that need room open as a list (Find opens in List for everyone; keep it that way).
 - **VoiceOver**: every icon-only control has a label; tappable cards have one label and expose inner actions as `accessibilityActions` (see the Find cards' "Request service"); headers use `accessibilityRole="header"`; selected state uses `accessibilityState`.
 - **Reduce Motion**: use `useMotion()`; no scale/slide/bounce/parallax when it's on.
