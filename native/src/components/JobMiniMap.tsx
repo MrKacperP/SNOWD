@@ -78,6 +78,8 @@ export function JobMiniMap({ job, operator, target, onPress, label }: { job: Job
       const lead = job.status === "en-route" ? (operator ? "You arrive in" : "Arriving in") : operator ? "Drive" : "Shoveler is";
       return { icon: "car.fill" as const, text: `${lead} ~${minutes} min${trip ? ` · ${distanceText(trip.km)}` : ""}${job.status === "accepted" && !operator ? " away" : ""}` };
     }
+    // On the way but no position to time it from yet: say so, rather than "once they head out".
+    if (job.status === "en-route") return { icon: "car.fill" as const, text: operator ? "On the way · turn on location for your route" : "On the way · live location shows when it updates" };
     if (confirmed) return { icon: "checkmark.seal.fill" as const, text: operator ? "Confirmed · turn on location for your route" : "Confirmed · live location shows once they head out" };
     if (job.status === "in-progress") return { icon: "snowflake" as const, text: "Clearing now" };
     if (job.status === "completed") return { icon: "checkmark.circle.fill" as const, text: "All clear" };
