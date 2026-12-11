@@ -302,7 +302,8 @@ export function SectionHeader({ title, action, onAction, actionLabel }: { title:
   const { color } = useTheme();
   return (
     <View style={styles.sectionRow}>
-      <Txt accessibilityRole="header" variant="overline" color="textSecondary" style={{ flex: 1 }}>
+      {/* An all-caps label: it stops at the display cap so it never outgrows the titles under it. */}
+      <Txt accessibilityRole="header" variant="overline" color="textSecondary" style={{ flex: 1 }} maxFontSizeMultiplier={textScaleCap.display}>
         {title}
       </Txt>
       {typeof action === "string" && onAction ? (

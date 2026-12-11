@@ -71,7 +71,7 @@ export function OrderProgress({ job, operator, detailed, note, dense }: { job: J
     return (
       <View accessible accessibilityRole="progressbar" accessibilityLabel={summary} accessibilityValue={{ min: 1, max: ORDER_STEPS.length, now: current + 1 }} style={{ gap: 8 }}>
         <ProgressBar job={job} />
-        <Text style={[type.caption, { fontSize: 16, lineHeight: 21, color: colors.muted }]}>
+        <Text style={[type.caption, { fontSize: 16, lineHeight: 21, color: colors.muted }]} maxFontSizeMultiplier={textScaleCap.display}>
           <Text style={{ color: tone.text, fontWeight: "800" }}>{ORDER_STEPS[current].label}</Text>
           {`  ·  Step ${current + 1} of ${ORDER_STEPS.length}`}
           {next ? `  ·  Next: ${next.label}` : ""}

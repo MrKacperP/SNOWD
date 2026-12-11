@@ -5,7 +5,7 @@ import { SERVICE_LABELS, type Job } from "@/lib/types";
 import { orderActionNeeded, orderLabel, orderNumber, scheduleText, terminalOrderDateText } from "@/lib/workOrders";
 import { personName, type Person } from "~/lib/data";
 import { money } from "~/lib/format";
-import { Card, radius, space, Txt, useAccessibilityText, useTheme } from "~/design";
+import { Card, radius, space, textScaleCap, Txt, useAccessibilityText, useTheme } from "~/design";
 import { OrderProgress } from "./OrderProgress";
 import { Avatar, Badge, Icon, type Tone } from "./ui";
 
@@ -29,18 +29,20 @@ export function JobCard({ job, uid, other }: { job: Job; uid: string; other?: Pe
   const price = money(jobDisplayPrice(job, job.operatorId === uid));
   return (
     <Card onPress={() => router.push(`/job/${job.id}`)} accessibilityLabel={`${name}, ${price}. ${services || "Snow clearing"}, order ${orderNumber(job)}. ${action || orderLabel(job)}`} elevation="level1" style={{ gap: space.md, padding: space.xl, borderRadius: radius.xl }}>
-      <View style={[{ flexDirection: "row", alignItems: "center", gap: space.md }, stacked && { alignItems: "flex-start" }]}>
+      {/* A summary that opens the full order (which grows uncapped), so its text stops at the display
+          cap and keeps its hierarchy; at the accessibility sizes the avatar sits above the name. */}
+      <View style={[{ flexDirection: "row", alignItems: "center", gap: space.md }, stacked && { flexDirection: "column", alignItems: "flex-start" }]}>
         <Avatar uri={other?.logoUrl || other?.avatar} name={name} size={52} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Txt variant="title3" numberOfLines={stacked ? undefined : 2}>{name}</Txt>
-          <Txt variant="subhead" color="textSecondary">{services || "Snow clearing"} · #{orderNumber(job)}</Txt>
-          {stacked ? <Txt variant="metricSmall">{price}</Txt> : null}
+        <View style={[{ gap: 2 }, stacked ? { alignSelf: "stretch" } : { flex: 1 }]}>
+          <Txt variant="title3" numberOfLines={stacked ? undefined : 2} maxFontSizeMultiplier={textScaleCap.display}>{name}</Txt>
+          <Txt variant="subhead" color="textSecondary" maxFontSizeMultiplier={textScaleCap.display}>{services || "Snow clearing"} · #{orderNumber(job)}</Txt>
+          {stacked ? <Txt variant="metricSmall" maxFontSizeMultiplier={textScaleCap.display}>{price}</Txt> : null}
         </View>
         {stacked ? null : <Txt variant="metricSmall">{price}</Txt>}
       </View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm, flexWrap: "wrap" }}>
         <Icon name="calendar" size={16} color={color.textSecondary} />
-        <Txt variant="subhead" color="textSecondary" style={{ flex: 1, minWidth: 160 }}>{terminalOrderDateText(job) || scheduleText(job)}</Txt>
+        <Txt variant="subhead" color="textSecondary" style={{ flex: 1, minWidth: 160 }} maxFontSizeMultiplier={textScaleCap.display}>{terminalOrderDateText(job) || scheduleText(job)}</Txt>
         {/* Open orders say their status in the progress line below; a second label here only gets cut off. */}
         {open ? null : <Badge label={orderLabel(job)} tone={statusTone(job, uid)} />}
       </View>
@@ -48,7 +50,7 @@ export function JobCard({ job, uid, other }: { job: Job; uid: string; other?: Pe
       {action ? (
         <View style={[styles.action, { backgroundColor: color.warningSoft }]}>
           <Icon name="exclamationmark.circle.fill" size={18} color={color.warning} />
-          <Txt variant="headline" color="warning" style={{ flex: 1 }}>{action}</Txt>
+          <Txt variant="headline" color="warning" style={{ flex: 1 }} maxFontSizeMultiplier={textScaleCap.display}>{action}</Txt>
           <Icon name="chevron.right" size={13} color={color.warning} />
         </View>
       ) : null}

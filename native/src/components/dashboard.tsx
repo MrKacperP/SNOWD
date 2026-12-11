@@ -195,7 +195,7 @@ export function ActiveJobCard({ job, uid, other, onFinished, celebrate, onDismis
     <Surface style={styles.card}>
       <ScalePress depthScale={0.985} accessibilityLabel={`${stepText}. ${name}, ${amount}. ${detail}. Order ${orderNumber(job)}. Open job details`} onPress={() => router.push(`/job/${job.id}`)} style={{ gap: 6 }}>
         <View style={styles.cardHead}>
-          <Text style={[styles.stepText, { color: tone.text }]}>{stepText}</Text>
+          <Text style={[styles.stepText, { color: tone.text }]} maxFontSizeMultiplier={textScaleCap.display}>{stepText}</Text>
           <Icon name="chevron.right" size={13} color={ds.ink3} weight="bold" />
         </View>
         {/* With very large text the amount moves under the name, so neither gets cut off. */}
@@ -204,7 +204,7 @@ export function ActiveJobCard({ job, uid, other, onFinished, celebrate, onDismis
           <Text style={[styles.name, large && { flex: 0 }]} numberOfLines={large ? undefined : 1} maxFontSizeMultiplier={textScaleCap.display}>{name}</Text>
           <Text style={styles.amount} maxFontSizeMultiplier={textScaleCap.display}>{amount}</Text>
         </View>
-        <Text style={styles.detail} numberOfLines={large ? undefined : 1}>{detail}</Text>
+        <Text style={styles.detail} numberOfLines={large ? undefined : 1} maxFontSizeMultiplier={textScaleCap.display}>{detail}</Text>
         <View style={{ marginTop: 6 }}>
           <ProgressBar job={job} compact />
         </View>
@@ -310,7 +310,7 @@ export function ActivePostCard({ post, onChanged }: { post: MyPost; onChanged?: 
         <View style={styles.cardHead}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 }}>
             <Pulse color={tone.bar} />
-            <Text style={[styles.stepText, { color: tone.text }]}>{stepText}</Text>
+            <Text style={[styles.stepText, { color: tone.text }]} maxFontSizeMultiplier={textScaleCap.display}>{stepText}</Text>
           </View>
           <Icon name="chevron.right" size={13} color={ds.ink3} weight="bold" />
         </View>
@@ -318,8 +318,8 @@ export function ActivePostCard({ post, onChanged }: { post: MyPost; onChanged?: 
           <Text style={[styles.name, large && { flex: 0 }]} numberOfLines={large ? undefined : 1} maxFontSizeMultiplier={textScaleCap.display}>Waiting for a shoveler</Text>
           <Text style={styles.amount} maxFontSizeMultiplier={textScaleCap.display}>{money(post.price)}</Text>
         </View>
-        <Text style={styles.detail} numberOfLines={large ? undefined : 1}>{services} · {detail}</Text>
-        <Text style={styles.detail} numberOfLines={1}>{waiting}</Text>
+        <Text style={styles.detail} numberOfLines={large ? undefined : 1} maxFontSizeMultiplier={textScaleCap.display}>{services} · {detail}</Text>
+        <Text style={styles.detail} numberOfLines={large ? undefined : 1} maxFontSizeMultiplier={textScaleCap.display}>{waiting}</Text>
         <View style={{ marginTop: 6 }}>
           <ProgressBar job={{ status: "pending" }} compact />
         </View>
