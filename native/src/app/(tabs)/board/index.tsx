@@ -13,7 +13,7 @@ import { money } from "~/lib/format";
 import { acceptPost, ago, blockPoster, POST_REPORT_REASONS, reportPost, useBoard, whenLabel } from "~/lib/jobPosts";
 import { choose } from "~/lib/safety";
 import { colors, space } from "~/lib/theme";
-import { radius, Txt, useAccessibilityText, useTheme } from "~/design";
+import { radius, textScaleCap, Txt, useAccessibilityText, useTheme } from "~/design";
 
 const SIZE: Record<string, string> = { small: "Small driveway", medium: "Medium driveway", large: "Large driveway", commercial: "Commercial lot" };
 
@@ -121,7 +121,8 @@ function postMenu(post: BoardPost, onSkip: () => void, onBlocked: () => void) {
 
 function PostCard({ post, onTaken, onGone, onSkip, onBlocked }: { post: BoardPost; onTaken: (jobId: string) => void; onGone: () => void; onSkip: () => void; onBlocked: () => void }) {
   const [busy, setBusy] = useState(false);
-  const areas = post.serviceTypes.map((s) => SERVICE_LABELS[s]);
+  // One chip per label: "porch" and "walkway" both read Walkway, and an unknown type has no label.
+  const areas = [...new Set(post.serviceTypes.map((s) => SERVICE_LABELS[s]).filter(Boolean))];
   const km = post.distanceKm == null ? null : post.distanceKm < 10 ? post.distanceKm.toFixed(1) : String(Math.round(post.distanceKm));
   const asap = post.scheduleMode !== "scheduled";
   const stacked = useAccessibilityText();
@@ -160,7 +161,8 @@ function PostCard({ post, onTaken, onGone, onSkip, onBlocked }: { post: BoardPos
       <View style={[{ flexDirection: "row", alignItems: "flex-start", gap: space.md }, stacked && { flexDirection: "column" }]}>
         <View style={{ flex: stacked ? undefined : 1, gap: 2, alignSelf: "stretch" }}>
           <View style={{ flexDirection: "row", alignItems: "flex-start" }}>
-            <Txt variant="metric" style={{ flex: 1, fontSize: 34, lineHeight: 40 }}>{money(post.offer)}</Txt>
+            {/* The offer stops at the display cap so the amount never splits across lines ("$48. / 00"). */}
+            <Txt variant="metric" style={{ flex: 1, fontSize: 34, lineHeight: 40 }} maxFontSizeMultiplier={textScaleCap.display}>{money(post.offer)}</Txt>
             {stacked ? menu : null}
           </View>
           <Txt variant="footnote" color="textSecondary">you earn · {post.paymentMethod === "credit" ? "paid by card" : "paid in cash"}</Txt>
@@ -201,7 +203,8 @@ function Tag({ label, icon }: { label: string; icon?: Parameters<typeof Icon>[0]
   return (
     <View style={[styles.tag, { borderColor: color.borderStrong }]}>
       {icon ? <Icon name={icon} size={12} color={color.text} /> : null}
-      <Txt variant="subheadStrong">{label}</Txt>
+      {/* An outlined pill can't wrap gracefully: it stops at the display cap, like buttons. */}
+      <Txt variant="subheadStrong" maxFontSizeMultiplier={textScaleCap.display}>{label}</Txt>
     </View>
   );
 }
