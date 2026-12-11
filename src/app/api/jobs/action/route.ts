@@ -357,7 +357,8 @@ export async function POST(request: NextRequest) {
           // Either a small inline image (website) or a full-size photo the app uploaded to Storage.
           const photo = body.completionPhotoUrl;
           const inline = typeof photo === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(photo) && photo.length <= 700000;
-          const stored = typeof photo === "string" && photo.length < 2048 && photo.startsWith("https://firebasestorage.googleapis.com/") && photo.includes("/o/completion-photos%2F");
+          // A Storage photo must be in this job's own folder, not another job's proof.
+          const stored = typeof photo === "string" && photo.length < 2048 && photo.startsWith("https://firebasestorage.googleapis.com/") && photo.includes(`/o/completion-photos%2F${encodeURIComponent(job.id)}%2F`);
           if (!inline && !stored)
             throw new OrderError("Choose an image smaller than 500 KB.", 400);
           update.completionPhotoUrl = body.completionPhotoUrl;

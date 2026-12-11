@@ -1,9 +1,12 @@
 rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
+    // Signed in, not deleted, not disabled.
     function isSignedIn() {
       return request.auth != null
-        && !firestore.exists(/databases/(default)/documents/accountDeletionTombstones/$(request.auth.uid));
+        && !firestore.exists(/databases/(default)/documents/accountDeletionTombstones/$(request.auth.uid))
+        && (!firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
+          || firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.get("disabled", false) != true);
     }
 
     function isSelf(uid) {
@@ -15,66 +18,142 @@ service firebase.storage {
         firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role in ["admin", "employee"];
     }
 
-    // ID documents - users can upload their own, admin can read all
-    match /id-documents/{userId}/{allPaths=**} {
-      allow read, write: if isSelf(userId) || isAdminOrEmployee();
+    function isAdmin() {
+      return isSignedIn() &&
+        firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == "admin";
     }
-    
-    // Verification files (ID photos, transcripts from settings page)
+
+    // Raster images only: SVG can carry script, so it is not accepted anywhere.
+    function isImage(maxBytes) {
+      return request.resource.size < maxBytes
+        && request.resource.contentType.matches('image/.*')
+        && !request.resource.contentType.matches('image/svg.*');
+    }
+
+    // Photos, scans and PDFs of IDs and transcripts.
+    function isDocument() {
+      return request.resource.size < 20 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*|application/pdf')
+        && !request.resource.contentType.matches('image/svg.*');
+    }
+
+    function job(jobId) {
+      return firestore.get(/databases/(default)/documents/jobs/$(jobId)).data;
+    }
+
+    function isJobParticipant(jobId) {
+      return request.auth.uid == job(jobId).clientId || request.auth.uid == job(jobId).operatorId;
+    }
+
+    // A pair chat's participants, or the owner of a support chat ("support_<uid>").
+    function isChatMember(chatId) {
+      return chatId == 'support_' + request.auth.uid
+        || request.auth.uid in firestore.get(/databases/(default)/documents/chats/$(chatId)).data.participants;
+    }
+
+    // ── Private documents: owner and staff only. Profiles store the path, never a download URL.
     match /verification/{userId}/{allPaths=**} {
-      allow read, write: if isSelf(userId) || isAdminOrEmployee();
+      allow get: if isSelf(userId) || isAdminOrEmployee();
+      allow list: if isAdminOrEmployee();
+      allow create, update: if isSelf(userId) && isDocument();
+      allow delete: if isSelf(userId) || isAdmin();
     }
-    
-    // Student transcripts
+    match /id-documents/{userId}/{allPaths=**} {
+      allow get: if isSelf(userId) || isAdminOrEmployee();
+      allow list: if isAdminOrEmployee();
+      allow create, update: if isSelf(userId) && isDocument();
+      allow delete: if isSelf(userId) || isAdmin();
+    }
     match /transcripts/{userId}/{allPaths=**} {
-      allow read, write: if isSelf(userId) || isAdminOrEmployee();
+      allow get: if isSelf(userId) || isAdminOrEmployee();
+      allow list: if isAdminOrEmployee();
+      allow create, update: if isSelf(userId) && isDocument();
+      allow delete: if isSelf(userId) || isAdmin();
     }
-    
-    // Branding assets (logo, portfolio via settings page)
+
+    // ── Public marketing images (logos, portfolio, avatars).
     match /branding/{userId}/{allPaths=**} {
       allow read: if true;
-      allow write: if isSelf(userId);
+      allow create, update: if isSelf(userId) && isImage(15 * 1024 * 1024);
+      allow delete: if isSelf(userId);
     }
-
-    // Portfolio photos
     match /portfolio/{userId}/{allPaths=**} {
       allow read: if true;
-      allow write: if isSelf(userId);
+      allow create, update: if isSelf(userId) && isImage(15 * 1024 * 1024);
+      allow delete: if isSelf(userId);
     }
-    
-    // Avatars
     match /avatars/{userId}/{allPaths=**} {
       allow read: if true;
-      allow write: if isSelf(userId);
+      allow create, update: if isSelf(userId) && isImage(15 * 1024 * 1024);
+      allow delete: if isSelf(userId);
     }
 
-    // Client property photos shown only to signed-in marketplace participants.
+    // ── A customer's property photos. Their operator gets the links from the server for jobs they
+    // share (/api/people/contact); nobody else can read or list the folder.
     match /property-photos/{userId}/{allPaths=**} {
-      allow read: if isSignedIn();
-      allow write: if isSelf(userId);
+      allow get: if isSelf(userId) || isAdminOrEmployee();
+      allow list: if isAdminOrEmployee();
+      allow create, update: if isSelf(userId) && isImage(15 * 1024 * 1024);
+      allow delete: if isSelf(userId);
     }
-    
-    // Completion photos for jobs
+
+    // ── Completion proof: completion-photos/{jobId}/{file}. Only the job's operator can add one,
+    // only while the work is in progress, and nobody can replace or delete it. Readable by the
+    // job's customer and operator, and staff.
+    match /completion-photos/{jobId}/{fileName} {
+      allow get: if isSignedIn() && (isAdminOrEmployee() || isJobParticipant(jobId));
+      allow list: if isAdminOrEmployee();
+      allow create: if isSignedIn()
+        && resource == null
+        && request.auth.uid == job(jobId).operatorId
+        && job(jobId).status == "in-progress"
+        && isImage(25 * 1024 * 1024);
+      allow update, delete: if false;
+    }
+    // Older or deeper-nested proof files: staff only.
     match /completion-photos/{allPaths=**} {
-      allow read, write: if isSignedIn();
-    }
-    
-    // Full-size photos sent in chat from the native app (any camera, any resolution).
-    match /chat-photos/{userId}/{allPaths=**} {
-      allow read: if isSignedIn();
-      allow write: if isSelf(userId) && request.resource.size < 200 * 1024 * 1024 && request.resource.contentType.matches('image/.*');
+      allow read: if isAdminOrEmployee();
     }
 
-    // Voice messages recorded in the native app's chat.
-    match /chat-voice/{userId}/{allPaths=**} {
-      allow read: if isSignedIn();
-      allow write: if isSelf(userId) && request.resource.size < 50 * 1024 * 1024 && request.resource.contentType.matches('audio/.*');
+    // ── Chat attachments: chat-<kind>/{chatId}/{senderUid}/{file}. Only the chat's participants
+    // (and staff) can open them; only a participant can add one, as themselves; no overwrites.
+    match /chat-photos/{chatId}/{userId}/{fileName} {
+      allow get: if isSignedIn() && (isAdminOrEmployee() || isChatMember(chatId));
+      allow create: if isSelf(userId) && resource == null && isChatMember(chatId) && isImage(200 * 1024 * 1024);
+      allow delete: if isSelf(userId);
+    }
+    match /chat-voice/{chatId}/{userId}/{fileName} {
+      allow get: if isSignedIn() && (isAdminOrEmployee() || isChatMember(chatId));
+      allow create: if isSelf(userId) && resource == null && isChatMember(chatId)
+        && request.resource.size < 50 * 1024 * 1024 && request.resource.contentType.matches('audio/.*');
+      allow delete: if isSelf(userId);
+    }
+    match /chat-files/{chatId}/{userId}/{fileName} {
+      allow get: if isSignedIn() && (isAdminOrEmployee() || isChatMember(chatId));
+      allow create: if isSelf(userId) && resource == null && isChatMember(chatId)
+        && request.resource.size < 1024 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*|video/.*|audio/.*|text/plain.*|text/csv.*|application/pdf|application/rtf|application/zip|application/octet-stream|application/msword|application/vnd[.](openxmlformats-officedocument|ms-|oasis[.]opendocument|apple[.]).*')
+        && !request.resource.contentType.matches('image/svg.*');
+      allow delete: if isSelf(userId);
     }
 
-    // Files sent in chat from the native app: PDFs, documents, videos. Large files are fine.
-    match /chat-files/{userId}/{allPaths=**} {
-      allow read: if isSignedIn();
-      allow write: if isSelf(userId) && request.resource.size < 1024 * 1024 * 1024;
+    // Legacy chat paths (chat-<kind>/{senderUid}/{file}) used by app versions released before this
+    // change, which still upload here. Recipients open those files through the link saved in the
+    // message; reading the file directly is limited to its sender and staff, and listing is off.
+    match /chat-photos/{userId}/{fileName} {
+      allow get: if isSelf(userId) || isAdminOrEmployee();
+      allow create: if isSelf(userId) && isImage(200 * 1024 * 1024);
+      allow delete: if isSelf(userId);
+    }
+    match /chat-voice/{userId}/{fileName} {
+      allow get: if isSelf(userId) || isAdminOrEmployee();
+      allow create: if isSelf(userId) && request.resource.size < 50 * 1024 * 1024 && request.resource.contentType.matches('audio/.*');
+      allow delete: if isSelf(userId);
+    }
+    match /chat-files/{userId}/{fileName} {
+      allow get: if isSelf(userId) || isAdminOrEmployee();
+      allow create: if isSelf(userId) && request.resource.size < 1024 * 1024 * 1024;
+      allow delete: if isSelf(userId);
     }
 
     // Default: deny all

@@ -94,6 +94,12 @@ export async function uploadFile(folder: string, uri: string, options: UploadOpt
   return options.returnPath ? file.fullPath : getDownloadURL(file);
 }
 
+/**
+ * Where a chat attachment goes: chat-<kind>/{chatId}/{senderUid}. The Storage rules let only that
+ * chat's participants (or, for "support_<uid>", that person and SNOWD staff) open it.
+ */
+export const chatUploadFolder = (kind: "photos" | "voice" | "files", chatId: string, uid: string) => `chat-${kind}/${chatId}/${uid}`;
+
 export type PickedFile = { uri: string; name: string; size?: number; mimeType: string };
 
 /** Opens the Files picker for any document (PDF, Word, video…), of any size. */
