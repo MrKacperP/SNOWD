@@ -21,7 +21,7 @@ import { useClearChatNotifications } from "~/lib/notifications";
 import { clockTime, dayLabel } from "~/lib/format";
 import { useBlocked, useSafety } from "~/lib/safety";
 import { isObjectionable, OBJECTIONABLE_NOTE } from "@/lib/moderation";
-import { chooseUpload, storageName, uploadFile } from "~/lib/uploads";
+import { chatUploadFolder, chooseUpload, storageName, uploadFile } from "~/lib/uploads";
 import { colors, radius, space, stepColor, type } from "~/lib/theme";
 
 const REACTIONS = ["👍", "❤️", "😂", "🙏", "❄️"];
@@ -75,7 +75,7 @@ export default function ChatScreen() {
     if (!note) return;
     try {
       setUploading(0);
-      const url = await uploadFile(`chat-voice/${uid}`, note.uri, { name: `${Date.now()}.m4a`, contentType: "audio/mp4", onProgress: setUploading });
+      const url = await uploadFile(chatUploadFolder("voice", chatId!, uid), note.uri, { name: `${Date.now()}.m4a`, contentType: "audio/mp4", onProgress: setUploading });
       const sent = await send("Voice message", "voice", { audioUrl: url, durationMs: Math.round(note.durationMs), peaks: note.peaks });
       // Keep the recording if the message didn't go, so it can be sent again.
       if (sent) setNote(null);
@@ -172,11 +172,11 @@ export default function ChatScreen() {
       if (!picked) return;
       setUploading(0);
       if (picked.kind === "photo") {
-        const url = await uploadFile(`chat-photos/${uid}`, picked.uri, { onProgress: setUploading });
+        const url = await uploadFile(chatUploadFolder("photos", chatId!, uid), picked.uri, { onProgress: setUploading });
         await send("Photo", "image", { imageUrl: url });
       } else {
         const { file } = picked;
-        const url = await uploadFile(`chat-files/${uid}`, file.uri, { name: storageName(file.name), contentType: file.mimeType, onProgress: setUploading });
+        const url = await uploadFile(chatUploadFolder("files", chatId!, uid), file.uri, { name: storageName(file.name), contentType: file.mimeType, onProgress: setUploading });
         await send(`📄 ${file.name}`, "file", { fileUrl: url, fileName: file.name, ...(file.size ? { fileSize: file.size } : {}), fileType: file.mimeType });
       }
     } catch (e) {

@@ -12,7 +12,7 @@ import { useAuth } from "~/context/auth";
 import { useJobs } from "~/lib/data";
 import { db } from "~/lib/firebase";
 import { clockTime, dayLabel, shortTime } from "~/lib/format";
-import { chooseUpload, uploadFile } from "~/lib/uploads";
+import { chatUploadFolder, chooseUpload, uploadFile } from "~/lib/uploads";
 import { colors, radius, space, type } from "~/lib/theme";
 import { readSupportJobRef, supportJobChoices, supportJobLine, supportJobRef, type SupportJobRef } from "@/lib/supportJob";
 import type { Job } from "@/lib/types";
@@ -325,7 +325,7 @@ function Conversation({ uid, chatId, messages, chat, topic, name, role }: { uid:
       const picked = await chooseUpload("Send a photo to support");
       if (!picked || picked.kind !== "photo") return;
       setUploading(0);
-      const url = await uploadFile(`chat-photos/${uid}`, picked.uri, { onProgress: setUploading });
+      const url = await uploadFile(chatUploadFolder("photos", `support_${uid}`, uid), picked.uri, { onProgress: setUploading });
       await send("Photo", url);
     } catch (e) {
       Alert.alert("Photo not sent", e instanceof Error ? e.message : "Try another photo.");
