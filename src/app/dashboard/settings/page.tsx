@@ -35,6 +35,8 @@ isShovelingService,
 type ServiceType,
 } from "@/lib/types";
 import { deleteField,doc,serverTimestamp,updateDoc } from "firebase/firestore";
+import { useVerificationDocument } from "@/hooks/useVerificationDocument";
+import { hasIdDocument, hasTranscript } from "@/lib/verificationDocuments";
 import { getDownloadURL,ref,uploadBytes } from "firebase/storage";
 import {
 AlertCircle,
@@ -266,10 +268,18 @@ export default function SettingsPage() {
   // Verification state
   const [uploadingId, setUploadingId] = useState(false);
   const [uploadingTranscript, setUploadingTranscript] = useState(false);
-  const [idPhotoUrl, setIdPhotoUrl] = useState(profile?.idPhotoUrl || "");
-  const [studentTranscriptUrl, setStudentTranscriptUrl] = useState(
-    (profile as OperatorProfile)?.studentTranscriptUrl || ""
-  );
+  // Profiles keep only the private Storage path of an ID or transcript. Right after an upload the
+  // page previews the local file; otherwise it asks the server for a short-lived link.
+  const [idPreview, setIdPhotoUrl] = useState("");
+  const [transcriptPreview, setStudentTranscriptUrl] = useState("");
+  const [transcriptPreviewType, setTranscriptPreviewType] = useState("");
+  const savedId = useVerificationDocument("id", { enabled: hasIdDocument(profile) && !idPreview });
+  const savedTranscript = useVerificationDocument("transcript", { enabled: hasTranscript(profile) && !transcriptPreview });
+  const idPhotoUrl = idPreview || savedId?.url || "";
+  const studentTranscriptUrl = transcriptPreview || savedTranscript?.url || "";
+  const hasIdOnFile = !!idPreview || hasIdDocument(profile);
+  const hasTranscriptOnFile = !!transcriptPreview || hasTranscript(profile);
+  const transcriptIsPdf = (transcriptPreview ? transcriptPreviewType : savedTranscript?.contentType || "") === "application/pdf";
 
   // Branding state
   const [brandingTagline, setBrandingTagline] = useState((profile as OperatorProfile & { tagline?: string })?.tagline || "");
@@ -325,15 +335,16 @@ export default function SettingsPage() {
       const storageRef = ref(storage, `verification/${profile.uid}/id-photo`);
       const photo = await prepareImageUpload(file, 3200);
       await uploadBytes(storageRef, photo, { contentType: photo.type });
-      const url = await getDownloadURL(storageRef);
       // Only fields users may change themselves: idVerified, accountApproved and verificationNote
       // belong to the review team, and writing them is refused by the Firestore rules.
+      // The private path is stored, never a download link (anyone holding a link could open it).
       await updateDoc(doc(db, "users", profile.uid), {
-        idPhotoUrl: url,
+        idPhotoPath: storageRef.fullPath,
+        idPhotoUrl: deleteField(),
         verificationStatus: "pending",
         idSubmittedAt: serverTimestamp(),
       });
-      setIdPhotoUrl(url);
+      setIdPhotoUrl(URL.createObjectURL(photo));
       await refreshProfile();
       sendAdminNotif({
         type: "document_uploaded",
@@ -354,10 +365,10 @@ export default function SettingsPage() {
     setUploadingTranscript(true);
     try {
       const storageRef = ref(storage, `verification/${profile.uid}/transcript`);
-      await uploadBytes(storageRef, file);
-      const url = await getDownloadURL(storageRef);
-      await updateDoc(doc(db, "users", profile.uid), { studentTranscriptUrl: url, transcriptSubmittedAt: serverTimestamp() });
-      setStudentTranscriptUrl(url);
+      await uploadBytes(storageRef, file, { contentType: file.type || "application/octet-stream" });
+      await updateDoc(doc(db, "users", profile.uid), { studentTranscriptPath: storageRef.fullPath, studentTranscriptUrl: deleteField(), transcriptSubmittedAt: serverTimestamp() });
+      setTranscriptPreviewType(file.type);
+      setStudentTranscriptUrl(URL.createObjectURL(file));
       await refreshProfile();
       sendAdminNotif({
         type: "document_uploaded",
@@ -732,7 +743,7 @@ export default function SettingsPage() {
   const accountComplete = savedMissingFields.length === 0;
   const completionPercent = Math.round((savedRequiredFields.length - savedMissingFields.length) / savedRequiredFields.length * 100);
   // Customer accounts start approved without an ID on file, so "Verified" also needs the photo.
-  const verificationLabel = verificationStatus === "rejected" ? "Action needed" : !profile?.idPhotoUrl ? "Not submitted" : profile?.idVerified && verificationStatus !== "pending" ? "Verified" : "In review";
+  const verificationLabel = verificationStatus === "rejected" ? "Action needed" : !hasIdDocument(profile) ? "Not submitted" : profile?.idVerified && verificationStatus !== "pending" ? "Verified" : "In review";
   const paymentLabel = isOperator ? stripeStatus?.fullyReady ? "Connected" : stripeConfigError ? "Check connection" : stripeStatus ? "Setup needed" : "Check status" : "At checkout";
   const LOCATION_FIELDS = ["address", "city", "province", "postalCode"];
   const locationSection: Section = isOperator ? "service-areas" : "properties";
@@ -1146,7 +1157,7 @@ export default function SettingsPage() {
                           ? "Your ID is verified. Turn on availability from Home to appear in nearby searches."
                           : verificationStatus === "rejected"
                           ? "Your previous submission was rejected. Review the feedback below and upload a new ID photo."
-                          : !(profile as UserProfile & { idPhotoUrl?: string })?.idPhotoUrl
+                          : !hasIdDocument(profile)
                           ? "Upload your government ID below to start the verification process."
                           : "Your ID is under review. Once approved, your account will go public."}
                       </p>
@@ -1172,7 +1183,7 @@ export default function SettingsPage() {
 
             {/* Current status */}
             <div className="flex items-center gap-2 mb-4">
-              {profile?.idVerified && idPhotoUrl && verificationStatus !== "pending" && verificationStatus !== "rejected" ? (
+              {profile?.idVerified && hasIdOnFile && verificationStatus !== "pending" && verificationStatus !== "rejected" ? (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-50 text-green-700 text-xs font-medium">
                   <ShieldCheck className="w-3.5 h-3.5" /> Verified
                 </span>
@@ -1180,7 +1191,7 @@ export default function SettingsPage() {
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-50 text-red-700 text-xs font-medium">
                   <AlertCircle className="w-3.5 h-3.5" /> Rejected
                 </span>
-              ) : idPhotoUrl ? (
+              ) : hasIdOnFile ? (
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-medium">
                   <Loader2 className="w-3.5 h-3.5" /> Pending Review
                 </span>
@@ -1217,7 +1228,7 @@ export default function SettingsPage() {
                 </>
               ) : (
                 <>
-                  <Upload className="w-4 h-4" /> {idPhotoUrl ? "Replace Photo" : "Upload ID Photo"}
+                  <Upload className="w-4 h-4" /> {hasIdOnFile ? "Replace Photo" : "Upload ID Photo"}
                 </>
               )}
               <input
@@ -1232,11 +1243,11 @@ export default function SettingsPage() {
 
           {/* Student shovelers: a transcript earns the Student badge customers see. */}
           {isOperator && (
-            <div className={styles.card} style={{ borderColor: "var(--accent)", background: studentTranscriptUrl ? undefined : "color-mix(in srgb, var(--accent) 6%, var(--bg-primary, #fff))" }}>
+            <div className={styles.card} style={{ borderColor: "var(--accent)", background: hasTranscriptOnFile ? undefined : "color-mix(in srgb, var(--accent) 6%, var(--bg-primary, #fff))" }}>
               <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--accent)] mb-1">For students</p>
               <h3 className="text-lg font-semibold text-[var(--ink)] mb-1 flex items-center gap-2">
                 <GraduationCap className="w-5 h-5 text-[var(--accent)]" />
-                {studentTranscriptUrl ? "Student transcript sent" : "Are you a student? Upload your transcript"}
+                {hasTranscriptOnFile ? "Student transcript sent" : "Are you a student? Upload your transcript"}
               </h3>
               <p className="text-sm text-[var(--text-muted)] mb-3">
                 Optional. A photo or PDF of your transcript, latest report card or student card adds a Student badge
@@ -1245,7 +1256,7 @@ export default function SettingsPage() {
 
               {/* Current status */}
               <div className="flex items-center gap-2 mb-4">
-                {studentTranscriptUrl ? (
+                {hasTranscriptOnFile ? (
                   <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-50 text-green-700 text-xs font-medium">
                     <CheckCircle className="w-3.5 h-3.5" /> Uploaded · in review
                   </span>
@@ -1259,7 +1270,7 @@ export default function SettingsPage() {
               {/* Preview for images, link for PDFs */}
               {studentTranscriptUrl && (
                 <div className="mb-4">
-                  {studentTranscriptUrl.includes(".pdf") || studentTranscriptUrl.includes("application%2Fpdf") ? (
+                  {transcriptIsPdf ? (
                     <a
                       href={studentTranscriptUrl}
                       target="_blank"
@@ -1284,7 +1295,7 @@ export default function SettingsPage() {
                   </>
                 ) : (
                   <>
-                    <Upload className="w-4 h-4" /> {studentTranscriptUrl ? "Replace File" : "Upload Transcript"}
+                    <Upload className="w-4 h-4" /> {hasTranscriptOnFile ? "Replace File" : "Upload Transcript"}
                   </>
                 )}
                 <input

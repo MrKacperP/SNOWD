@@ -20,6 +20,7 @@ import UserAvatar from "@/components/UserAvatar";
 import { useAuth } from "@/context/AuthContext";
 import { sendAdminNotif } from "@/lib/adminNotifications";
 import { db } from "@/lib/firebase";
+import { getPublicProfile, listPublicOperators } from "@/lib/people";
 import {
 getDistanceKm,
 isClientWithinOperatorRadius,
@@ -29,13 +30,9 @@ import { ClientProfile,OperatorProfile,ServiceType,SERVICE_LABELS,isShovelingSer
 import { propertySizeLabel } from "@/lib/workOrders";
 import { addDays,addMonths,eachDayOfInterval,endOfMonth,endOfWeek,format,isBefore,isSameMonth,startOfMonth,startOfWeek } from "date-fns";
 import {
-collection,
 doc,
 getDoc,
-getDocs,
-query,
 updateDoc,
-where,
 } from "firebase/firestore";
 import {
 ArrowRight,
@@ -107,13 +104,8 @@ export default function FindOperatorsPage() {
       setLoading(true);
       setLoadError("");
       try {
-        const q = query(
-          collection(db, "users"),
-          where("role", "==", "operator"),
-        );
-        const snap = await getDocs(q);
-        const fetchedOperators = snap.docs
-          .map((d) => ({ uid: d.id, ...d.data() } as OperatorProfile))
+        // Operators' public profiles (their private profiles can't be read by customers).
+        const fetchedOperators = (await listPublicOperators())
           .filter((operator) => operator.onboardingComplete !== false && isOperatorPublic(operator));
         setOperators(fetchedOperators);
         
@@ -246,9 +238,9 @@ export default function FindOperatorsPage() {
     if (!locationReady || !locationInRange || !addressConfirmed) { setBookingError("Choose a valid address within this operator’s service area."); setBookingStep(2); return; }
     setBooking(true);
     try {
-      const operatorSnapshot = await getDoc(doc(db, "users", schedulingOperator.uid));
-      const operator = { ...operatorSnapshot.data(), uid: schedulingOperator.uid } as OperatorProfile;
-      if (!operatorSnapshot.exists() || !isOperatorPublic(operator) || !isClientWithinOperatorRadius(clientProfile, operator)) {
+      const current = await getPublicProfile(schedulingOperator.uid);
+      const operator = { ...current, uid: schedulingOperator.uid } as OperatorProfile;
+      if (!current || !isOperatorPublic(operator) || !isClientWithinOperatorRadius(clientProfile, operator)) {
         setBookingError("This operator is no longer available in your service area.");
         return;
       }

@@ -1,7 +1,9 @@
-import { doc, serverTimestamp, updateDoc } from "firebase/firestore";
-import { useState } from "react";
+import { deleteField, doc, serverTimestamp, updateDoc } from "firebase/firestore";
+import { useEffect, useState } from "react";
+import { hasIdDocument, type VerificationKind } from "@/lib/verificationDocuments";
 import { useAuth } from "~/context/auth";
 import { notifyAdmin } from "./admin";
+import { api } from "./api";
 import { db } from "./firebase";
 import { chooseUpload, storageName, uploadFile } from "./uploads";
 
@@ -11,10 +13,10 @@ export type IdState = "verified" | "pending" | "rejected" | "missing";
  * Where the user's government ID stands. Customer accounts start out approved without an ID, so
  * "verified" also needs a photo on file: until one is uploaded, everyone is asked for it.
  */
-export function idState(profile: { verificationStatus?: string; idPhotoUrl?: string; idVerified?: boolean } | null | undefined): IdState {
+export function idState(profile: { verificationStatus?: string; idPhotoPath?: string; idPhotoUrl?: string; idVerified?: boolean } | null | undefined): IdState {
   if (!profile) return "missing";
   if (profile.verificationStatus === "rejected") return "rejected";
-  if (!profile.idPhotoUrl) return "missing";
+  if (!hasIdDocument(profile)) return "missing";
   if (profile.verificationStatus === "pending") return "pending";
   return profile.idVerified ? "verified" : "pending";
 }
@@ -44,8 +46,8 @@ export function useVerificationUpload() {
 
   const put = (picked: Picked, base: string) =>
     picked.kind === "photo"
-      ? uploadFile(`verification/${uid}`, picked.uri, { name: `${base}.jpg`, stallMs: STALL_MS })
-      : uploadFile(`verification/${uid}`, picked.file.uri, { name: `${base}-${storageName(picked.file.name)}`, contentType: picked.file.mimeType, stallMs: STALL_MS });
+      ? uploadFile(`verification/${uid}`, picked.uri, { name: `${base}.jpg`, stallMs: STALL_MS, returnPath: true })
+      : uploadFile(`verification/${uid}`, picked.file.uri, { name: `${base}-${storageName(picked.file.name)}`, contentType: picked.file.mimeType, stallMs: STALL_MS, returnPath: true });
 
   const run = async (kind: "id" | "transcript") => {
     if (!uid) return false;
@@ -56,12 +58,13 @@ export function useVerificationUpload() {
       const picked = await chooseUpload(kind === "id" ? "Government ID" : "Transcript or student card", { files: true });
       if (!picked) return false;
       setBusy(kind);
-      const url = await put(picked, kind === "id" ? "id-photo" : "transcript");
+      // The private Storage path is saved, never a download URL (anyone holding one could open it).
+      const path = await put(picked, kind === "id" ? "id-photo" : "transcript");
       if (kind === "id") {
-        await updateDoc(doc(db, "users", uid), { idPhotoUrl: url, verificationStatus: "pending", idSubmittedAt: serverTimestamp() });
+        await updateDoc(doc(db, "users", uid), { idPhotoPath: path, idPhotoUrl: deleteField(), verificationStatus: "pending", idSubmittedAt: serverTimestamp() });
         notifyAdmin({ type: "document_uploaded", message: `ID document uploaded by ${who.name || who.email}`, uid, meta: who });
       } else {
-        await updateDoc(doc(db, "users", uid), { studentTranscriptUrl: url, transcriptSubmittedAt: serverTimestamp() });
+        await updateDoc(doc(db, "users", uid), { studentTranscriptPath: path, studentTranscriptUrl: deleteField(), transcriptSubmittedAt: serverTimestamp() });
         notifyAdmin({ type: "document_uploaded", message: `Student transcript uploaded by ${who.name || who.email}`, uid, meta: who });
       }
       return true;
@@ -84,4 +87,23 @@ export function useVerificationUpload() {
   };
 
   return { busy, error, failed, uploadId: () => run("id"), uploadTranscript: () => run("transcript") };
+}
+
+/**
+ * A short-lived link to view your own ID or transcript (from the server, which signs it for the
+ * owner and staff only). Refetches when the stored path changes, e.g. after a new upload.
+ */
+export function useVerificationDocument(kind: VerificationKind, path: string | undefined) {
+  const [link, setLink] = useState<{ path: string; url: string; contentType: string } | null>(null);
+  useEffect(() => {
+    if (!path) return;
+    let active = true;
+    api<{ url?: string; contentType?: string }>(`/api/verification/document?kind=${kind}`)
+      .then((data) => { if (active && data.url) setLink({ path, url: data.url, contentType: data.contentType || "" }); })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [kind, path]);
+  return path && link?.path === path ? link : null;
 }

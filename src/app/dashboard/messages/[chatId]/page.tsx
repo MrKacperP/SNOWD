@@ -19,6 +19,7 @@ import Modal from "@/components/ui/Modal";
 import UserAvatar from "@/components/UserAvatar";
 import { useAuth } from "@/context/AuthContext";
 import { db } from "@/lib/firebase";
+import { getPersonWithContact } from "@/lib/people";
 import { sendAdminNotif } from "@/lib/adminNotifications";
 import {
 ChatMessage,
@@ -324,10 +325,11 @@ export default function ChatPage() {
           );
 
           if (otherUid) {
-            const userDoc = await getDoc(doc(db, "users", otherUid));
+            // Their public profile, plus their phone number if you have work orders together.
+            const other = await getPersonWithContact(otherUid);
             if (cancelled) return;
-            if (userDoc.exists()) {
-              setOtherUser(userDoc.data() as UserProfile);
+            if (other) {
+              setOtherUser(other as UserProfile);
             }
           }
 

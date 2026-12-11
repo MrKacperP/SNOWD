@@ -2,12 +2,11 @@
 import { useEffect, useState } from "react";
 import {
   collection,
-  doc,
-  getDoc,
   onSnapshot,
   query,
   where,
 } from "firebase/firestore";
+import { fetchContacts, getPublicProfile } from "@/lib/people";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
 import { Job, UserProfile, OperatorProfile } from "@/lib/types";
@@ -54,12 +53,14 @@ export function useWorkOrders() {
         ),
       ),
     ];
+    // Other people's profiles are private: names and photos come from their public profile, and
+    // phone numbers only for people this account has work orders with.
+    const contacts = fetchContacts(ids);
     void Promise.all(
       ids.map(async (id) => {
         try {
-          const data = (
-            await getDoc(doc(db, "users", id))
-          ).data() as UserProfile & OperatorProfile;
+          const [profile, contact] = await Promise.all([getPublicProfile(id), contacts.then((all) => all[id])]);
+          const data = (profile ? { ...profile, ...(contact?.phone ? { phone: contact.phone } : {}) } : undefined) as (UserProfile & OperatorProfile) | undefined;
           return [
             id,
             data?.businessName || data?.displayName || "Company / customer",

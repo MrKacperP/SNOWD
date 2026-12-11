@@ -1,5 +1,4 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { doc, getDoc } from "firebase/firestore";
 import { useEffect, useMemo, useState } from "react";
 import { Linking, Text, View } from "react-native";
 import { dateMillis, isOpenOrder, orderLabel, orderNumber } from "@/lib/workOrders";
@@ -7,7 +6,7 @@ import { TabHeader } from "~/components/TabHeader";
 import { Avatar, Button, Group, Loading, Row, Screen, SectionTitle } from "~/components/ui";
 import { useAuth } from "~/context/auth";
 import { personName, useJobs, type Person } from "~/lib/data";
-import { db } from "~/lib/firebase";
+import { getPersonWithContact } from "~/lib/publicProfiles";
 import { useBlocked, useSafety } from "~/lib/safety";
 import { colors, space, type } from "~/lib/theme";
 
@@ -25,8 +24,9 @@ export default function PersonScreen() {
 
   useEffect(() => {
     if (!personId) return;
-    getDoc(doc(db, "users", personId))
-      .then((snap) => setPerson(snap.exists() ? ({ uid: snap.id, ...snap.data() } as never) : null))
+    // Their public profile, plus their phone number if you have work orders together.
+    getPersonWithContact(personId)
+      .then((found) => setPerson(found ? ({ ...found, uid: personId } as never) : null))
       .catch(() => setPerson(null))
       .finally(() => setLoading(false));
   }, [personId]);

@@ -31,6 +31,11 @@ export type UploadOptions = {
    * an ID photo, spinning with no answer when the phone has no connection.
    */
   stallMs?: number;
+  /**
+   * Return the Storage path instead of a download URL. Private files (IDs, transcripts) are
+   * referenced by path: a download URL works for anyone who has it, so it must not be stored.
+   */
+  returnPath?: boolean;
 };
 
 /** Thrown when an upload made no progress for `stallMs`. */
@@ -86,7 +91,7 @@ export async function uploadFile(folder: string, uri: string, options: UploadOpt
   } finally {
     (blob as Blob & { close?: () => void }).close?.();
   }
-  return getDownloadURL(file);
+  return options.returnPath ? file.fullPath : getDownloadURL(file);
 }
 
 export type PickedFile = { uri: string; name: string; size?: number; mimeType: string };

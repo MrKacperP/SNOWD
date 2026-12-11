@@ -15,6 +15,7 @@ import {
 import { sendWorkOrderEmail } from "@/lib/emailNotifications";
 import { approximateOperatorLocation } from "@/lib/operatorLocation";
 import { calculateTravelEta } from "@/lib/travelEta";
+import { recomputeCompletedJobs } from "@/lib/publicProfileServer";
 
 const NEARBY_ETA_KM = 1;
 
@@ -409,7 +410,7 @@ export async function POST(request: NextRequest) {
           terminal: ["completed", "cancelled"].includes(update.status as string),
         },
       );
-      return { success: true, revision: update.revision, eta: body.action === "en-route" ? journey?.minutes : undefined, email: { uid: email.recipient, title: email.message, eventId: body.requestId } };
+      return { success: true, revision: update.revision, eta: body.action === "en-route" ? journey?.minutes : undefined, email: { uid: email.recipient, title: email.message, eventId: body.requestId }, completedBy: update.status === "completed" ? job.operatorId : undefined };
     });
     if (result.email) await sendWorkOrderEmail(result.email.uid, String(body.jobId), result.email.title, result.email.eventId).catch(error => console.error("Work order email failed", error));
     // Replying to a request settles it, so its alerts leave the operator's notification center.
@@ -421,7 +422,12 @@ export async function POST(request: NextRequest) {
         await batch.commit().catch(error => console.error("Could not clear request notifications", error));
       }
     }
-    const { email: _email, ...response } = result;
+    // The operator's "jobs done" count is server-owned: recount it whenever a job completes.
+    if (result.completedBy) await recomputeCompletedJobs(result.completedBy, db).catch(error => console.error("Completed job count failed", error));
+    // Internal fields stay on the server.
+    const response: Record<string, unknown> = { ...result };
+    delete response.email;
+    delete response.completedBy;
     return NextResponse.json(response);
   } catch (error) {
     return orderFailure(error);

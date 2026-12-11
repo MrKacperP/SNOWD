@@ -32,6 +32,8 @@ function mount(jobCount, auth) {
   const exports = {}, code = ts.transpileModule(read('src/hooks/useWorkOrders.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
   vm.runInNewContext(code, { exports, Promise, Set, Object, require: name => ({
     react, 'firebase/firestore': firestore, '@/lib/firebase': { db: {} }, '@/context/AuthContext': { useAuth: () => auth }, '@/lib/types': {},
+    // Other people's names come from their public profile (one billed read each), phones from the API.
+    '@/lib/people': { getPublicProfile: async () => { stats.reads++; return { businessName: 'Op' }; }, fetchContacts: async () => ({}) },
   })[name] });
   const render = async () => { do { dirty = false; hook = effect = 0; exports.useWorkOrders();
     for (const s of slots) if (s.run) { s.cleanup?.(); s.cleanup = s.fn(); s.run = false; }

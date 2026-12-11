@@ -1,5 +1,6 @@
 import type Stripe from "stripe";
 import { getAdminDb } from "@/lib/firebaseAdmin";
+import { syncPublicProfileQuietly } from "@/lib/publicProfileServer";
 
 export function isUnavailableStripeAccount(error: unknown): boolean {
   const code = (error as { code?: string } | null)?.code;
@@ -15,6 +16,7 @@ export async function markStripeAccountUnavailable(operatorId: string, accountId
     if (profile?.stripeConnectAccountId !== accountId) return;
     transaction.update(ref, { stripeReady: false, stripeAccountStatus: "disabled" });
   });
+  await syncPublicProfileQuietly(operatorId, db);
 }
 
 export function stripeAccountState(account: Stripe.Account) {
@@ -44,5 +46,7 @@ export async function syncStripeAccount(account: Stripe.Account) {
       transaction.update(ref, { stripeAccountStatus: state.stripeAccountStatus, stripeReady: state.fullyReady });
     }
   });
+  // "Accepts card" on the public profile follows the Stripe account.
+  await syncPublicProfileQuietly(uid, db);
   return state;
 }

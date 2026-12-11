@@ -4,10 +4,10 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import {
   doc,
-  getDoc,
   onSnapshot,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { getPersonWithContact } from "@/lib/people";
 import { ClientProfile, Job, OperatorProfile } from "@/lib/types";
 import { useAuth } from "@/context/AuthContext";
 import ClientWorkOrder from "@/components/work-orders/ClientWorkOrder";
@@ -41,17 +41,14 @@ export default function WorkOrderPage() {
   useEffect(() => {
     if (!job || !user) return;
     let active = true;
-    void getDoc(
-      doc(
-        db,
-        "users",
-        user.uid === job.operatorId ? job.clientId : job.operatorId,
-      ),
-    )
-      .then((snap) => {
-        const p = snap.data() as OperatorProfile;
+    const otherId = user.uid === job.operatorId ? job.clientId : job.operatorId;
+    // The other person's profile is private: show their public profile plus the contact details
+    // (and, for the operator, property photos) this job entitles you to.
+    void getPersonWithContact(otherId)
+      .then((found) => {
+        const p = (found || {}) as OperatorProfile;
         if (active) {
-          setPerson({ ...p, uid: snap.id } as OperatorProfile | ClientProfile);
+          setPerson({ ...p, uid: otherId } as OperatorProfile | ClientProfile);
           setName(p?.businessName || p?.displayName || "Company / customer");
         }
       })
