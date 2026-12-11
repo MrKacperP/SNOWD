@@ -15,11 +15,15 @@ import { useBlocked, useSafety } from "~/lib/safety";import { money } from "~/li
 import { quoteFor } from "~/lib/operators";
 import { Snowfall } from "~/components/brand";
 import { colors, hero, radius, space, type } from "~/lib/theme";
+import { textScaleCap, useAccessibilityText } from "~/design";
 
 export default function OperatorScreen() {
   const { uid } = useLocalSearchParams<{ uid: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // The Request dock: stacks at the accessibility sizes, and the page pads by its measured height.
+  const stackDock = useAccessibilityText();
+  const [dockHeight, setDockHeight] = useState(0);
   const { user, profile } = useAuth();
   const { policy } = useMarketplacePolicy(API_URL);
   const [operator, setOperator] = useState<OperatorProfile | null>(null);
@@ -46,7 +50,7 @@ export default function OperatorScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 140 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: Math.max(140, dockHeight + space.lg) }}>
         <View style={{ height: 170 + insets.top, backgroundColor: hero.mid, backgroundImage: `linear-gradient(160deg, ${hero.top} 0%, ${hero.mid} 55%, ${hero.bottom} 100%)`, overflow: "hidden" }}>
           {operator.portfolioPhotos?.[0] ? <Image source={{ uri: operator.portfolioPhotos[0] }} style={{ flex: 1, opacity: 0.55 }} contentFit="cover" /> : <Snowfall count={16} height={170 + insets.top} />}
         </View>
@@ -69,7 +73,7 @@ export default function OperatorScreen() {
             ) : null}
           </View>
           <View style={{ gap: 6 }}>
-            <Text style={type.largeTitle}>{name}</Text>
+            <Text style={type.largeTitle} maxFontSizeMultiplier={textScaleCap.display}>{name}</Text>
             {operator.tagline ? <Text style={type.callout}>{operator.tagline}</Text> : null}
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 }}>
               {operator.idVerified === true ?<Badge tone="green" label="ID verified" /> : null}
@@ -78,16 +82,17 @@ export default function OperatorScreen() {
             </View>
           </View>
 
-          <View style={{ flexDirection: "row", gap: space.md }}>
+          {/* Three tiles side by side, or one column at the accessibility sizes (numbers never split). */}
+          <View style={[{ flexDirection: "row", gap: space.md }, stackDock && { flexDirection: "column" }]}>
             {[
               ["star.fill", operator.reviewCount ? operator.rating.toFixed(1) : "New", operator.reviewCount ? `${operator.reviewCount} reviews` : "No reviews yet"],
               ["checkmark.seal.fill", String(operator.completedJobs || operator.totalJobsCompleted || 0), "jobs done"],
               ["location.fill", `${operator.serviceRadius || 10} km`, "service area"],
             ].map(([icon, value, label]) => (
-              <Card key={label} style={{ flex: 1, padding: space.md, gap: 4, alignItems: "center" }}>
+              <Card key={label} style={[{ flex: 1, padding: space.md, gap: 4, alignItems: "center" }, stackDock && { flex: 0, flexDirection: "row", gap: space.sm }]}>
                 <Icon name={icon as "star.fill"} size={16} color={colors.accent} />
                 <Text style={type.headline}>{value}</Text>
-                <Text style={[type.caption, { fontSize: 13 }]}>{label}</Text>
+                <Text style={[type.caption, { fontSize: 13 }, stackDock && { flex: 1 }]}>{label}</Text>
               </Card>
             ))}
           </View>
@@ -141,12 +146,15 @@ export default function OperatorScreen() {
       </ScrollView>
 
       {client ? (
-        <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: insets.bottom + space.sm, backgroundColor: colors.surface, borderTopWidth: 0.5, borderTopColor: colors.border, flexDirection: "row", alignItems: "center", gap: space.lg }}>
-          <View style={{ flex: 1 }}>
-            <Text style={type.title}>{money(quote.cash)}</Text>
-            <Text style={type.caption}>{serves ? "for your property, cash price" : "Doesn’t serve your address"}</Text>
+        <View
+          onLayout={(e) => setDockHeight(Math.ceil(e.nativeEvent.layout.height))}
+          style={[{ position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: insets.bottom + space.sm, backgroundColor: colors.surface, borderTopWidth: 0.5, borderTopColor: colors.border, flexDirection: "row", alignItems: "center", gap: space.lg }, stackDock && { flexDirection: "column", alignItems: "stretch", gap: space.sm }]}
+        >
+          <View style={stackDock ? undefined : { flex: 1 }}>
+            <Text style={type.title} maxFontSizeMultiplier={textScaleCap.display}>{money(quote.cash)}</Text>
+            <Text style={type.caption} maxFontSizeMultiplier={textScaleCap.display}>{serves ? "for your property, cash price" : "Doesn’t serve your address"}</Text>
           </View>
-          <Button title="Request" icon="calendar.badge.plus" disabled={!serves} style={{ flex: 1 }} onPress={() => router.push(`/book/${operator.uid}`)} />
+          <Button title="Request" icon="calendar.badge.plus" disabled={!serves} style={stackDock ? undefined : { flex: 1 }} onPress={() => router.push(`/book/${operator.uid}`)} />
         </View>
       ) : null}
     </View>
