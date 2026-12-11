@@ -50,9 +50,36 @@ service cloud.firestore {
           "approvedByAdmin",
           "reviewedByAdminUid",
           "employeePermissions",
-          "addedByAdmin"
+          "addedByAdmin",
+          // Track record and badges are counted or granted on the server (H1).
+          "rating",
+          "reviewCount",
+          "completedJobs",
+          "totalJobsCompleted",
+          "verified",
+          "studentVerified"
         ])
-        && (!changedUserKeys().hasAny(["verificationStatus"]) || request.resource.data.verificationStatus in ["pending", "not-submitted"]);
+        && (!changedUserKeys().hasAny(["verificationStatus"]) || request.resource.data.verificationStatus in ["pending", "not-submitted"])
+        // ID and transcript files are referenced by their private Storage path, inside the owner's folder.
+        && (!changedUserKeys().hasAny(["idPhotoPath"]) || ownDocumentPath(userId, request.resource.data.idPhotoPath))
+        && (!changedUserKeys().hasAny(["studentTranscriptPath"]) || ownDocumentPath(userId, request.resource.data.studentTranscriptPath));
+    }
+
+    function ownDocumentPath(userId, path) {
+      return path is string && path.matches("verification/" + userId + "/[^/]+");
+    }
+
+    // A new profile can't start with a track record, badges or approval it hasn't earned.
+    function newProfileUnearned(data) {
+      return data.get("rating", 0) == 0
+        && data.get("reviewCount", 0) == 0
+        && data.get("completedJobs", 0) == 0
+        && data.get("totalJobsCompleted", 0) == 0
+        && data.get("verified", false) == false
+        && data.get("studentVerified", false) == false
+        && (data.role == "client" || (
+          data.get("accountApproved", false) == false &&
+          data.get("verificationStatus", "not-submitted") in ["not-submitted", "pending"]));
     }
 
     // Generic participant helper to support multiple schema shapes.
@@ -72,18 +99,38 @@ service cloud.firestore {
 
     // ── Users ──────────────────────────────────────────────────────────────
     match /users/{userId} {
-      // Private-by-default user documents.
-      allow read: if isSelf(userId);
-      allow read: if isAdminOrEmployee();
-      allow read: if isSignedIn() && resource.data.role in ["client", "operator"];
+      // Private: contact details, address, coordinates, Stripe ids and verification documents.
+      // Only the owner and SNOWD staff can read it. What other people see is publicProfiles/{uid}.
+      allow get: if isSelf(userId) || isAdminOrEmployee();
+      allow list: if isAdminOrEmployee();
       allow create: if isAdmin() || (isSelf(userId) &&
         request.resource.data.role in ["client", "operator"] &&
         (request.resource.data.role == "client" || request.resource.data.get("idVerified", false) == false) &&
         request.resource.data.get("stripeConnectAccountId", "") == "" &&
         request.resource.data.get("stripeAccountStatus", "pending") != "connected" &&
-        request.resource.data.get("stripeReady", false) == false);
+        request.resource.data.get("stripeReady", false) == false &&
+        newProfileUnearned(request.resource.data));
       allow delete: if isSelf(userId) || isAdmin();
       allow update: if isAdmin() || (isAdminOrEmployee() && !changedUserKeys().hasAny(["role", "disabled", "employeePermissions"])) || selfCanUpdateUser(userId);
+    }
+
+    // Server-maintained public view of a user (src/lib/publicProfileServer.ts). Anyone signed in may
+    // open one by uid; only operator profiles can be listed (discovery). Clients never write here.
+    match /publicProfiles/{userId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn() && resource.data.role == "operator";
+      allow write: if false;
+    }
+
+    // "Online now" heartbeats, kept apart from the private profile so chat partners can see them.
+    match /presence/{userId} {
+      allow get: if isSignedIn();
+      allow list: if isAdminOrEmployee();
+      allow create, update: if isSelf(userId)
+        && request.resource.data.keys().hasOnly(["isOnline", "lastSeen"])
+        && request.resource.data.isOnline is bool
+        && request.resource.data.lastSeen == request.time;
+      allow delete: if isSelf(userId) || isAdmin();
     }
 
     // Retains account continuity when a user starts over with the same email.
@@ -128,7 +175,7 @@ service cloud.firestore {
       allow create: if isAdmin();
       allow update: if isAdmin() || (isParticipant(resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          "clientRating", "clientReview", "reviewSubmitted", "operatorNotes", "eta", "updatedAt"
+          "operatorNotes", "eta", "updatedAt"
         ]));
       match /events/{eventId} {
         allow read: if isParticipant(get(/databases/$(database)/documents/jobs/$(jobId)).data);
@@ -208,6 +255,10 @@ service cloud.firestore {
     }
 
     // ── Reviews ────────────────────────────────────────────────────────────
+    // Reviews are written only by /api/jobs/review, which checks that the job is completed, that the
+    // author is its customer or operator, and keeps one review per job per author
+    // (reviews/{jobId}_{authorUid}); it then recomputes the reviewee's rating on the server.
+    // Nobody edits or deletes a review from an app, and the reviewed person can't remove one.
     match /reviews/{reviewId} {
       allow read: if isSignedIn() && (
         isAdminOrEmployee() ||
@@ -215,20 +266,8 @@ service cloud.firestore {
         request.auth.uid == resource.data.clientId ||
         request.auth.uid == resource.data.operatorId
       );
-      allow create: if isSignedIn() && (
-        isAdminOrEmployee() ||
-        request.auth.uid == request.resource.data.reviewerId
-      );
-      allow update: if isSignedIn() &&
-        (request.auth.uid == resource.data.reviewerId ||
-         request.auth.uid == resource.data.clientId ||
-         request.auth.uid == resource.data.operatorId ||
-         isAdminOrEmployee());
-      allow delete: if isSignedIn() &&
-        (request.auth.uid == resource.data.reviewerId ||
-         request.auth.uid == resource.data.clientId ||
-         request.auth.uid == resource.data.operatorId ||
-         isAdminOrEmployee());
+      allow create, update: if false;
+      allow delete: if isAdmin();
     }
 
     // ── Transactions ───────────────────────────────────────────────────────

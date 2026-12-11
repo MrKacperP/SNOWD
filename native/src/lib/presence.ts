@@ -1,8 +1,10 @@
-import { doc, onSnapshot, serverTimestamp, updateDoc } from "firebase/firestore";
+import { doc, onSnapshot } from "firebase/firestore";
 import { useEffect, useMemo, useState } from "react";
 import { AppState } from "react-native";
 import { dateMillis } from "@/lib/workOrders";
+import { PRESENCE } from "@/lib/publicProfile";
 import { db } from "./firebase";
+import { writePresence } from "./publicProfiles";
 
 /** How long a heartbeat counts as "online now". The app beats every minute while it's open. */
 const FRESH_MS = 150_000;
@@ -19,8 +21,8 @@ export const onlineNow = (data: { isOnline?: boolean; lastSeen?: unknown } | und
 export function useHeartbeat(uid?: string) {
   useEffect(() => {
     if (!uid) return;
-    const ref = doc(db, "users", uid);
-    const beat = (online: boolean) => void updateDoc(ref, { isOnline: online, lastSeen: serverTimestamp() }).catch(() => {});
+    // presence/{uid}, not the private profile, so chat partners can read it.
+    const beat = (online: boolean) => void writePresence(uid, online);
     let timer: ReturnType<typeof setInterval> | undefined;
     const start = () => {
       beat(true);
@@ -53,7 +55,7 @@ export function usePresence(uids: string[]) {
     if (!key) return;
     const offs = key.split(",").map((uid) =>
       onSnapshot(
-        doc(db, "users", uid),
+        doc(db, PRESENCE, uid),
         (snap) => {
           const d = snap.data();
           setSeen((s) => ({ ...s, [uid]: { isOnline: d?.isOnline, lastSeen: d?.lastSeen } }));

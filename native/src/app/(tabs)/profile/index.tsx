@@ -55,7 +55,7 @@ export default function Profile() {
 
   const id = idState(profile);
   const verification = id === "verified" ? "Verified" : id === "rejected" ? "Action needed" : id === "pending" ? "In review" : "Needed";
-  const transcript = !!profile?.studentTranscriptUrl;
+  const transcript = !!(profile?.studentTranscriptPath || profile?.studentTranscriptUrl);
   const areaLabel = profile?.serviceAreaMode === "cities" && profile.serviceAreas?.length ? `${profile.serviceAreas.length} ${profile.serviceAreas.length === 1 ? "city" : "cities"}` : `${profile?.serviceRadius || 10} km`;
   const payouts = operator && canAcceptPlatformPayments(profile as OperatorProfile) ? "Connected" : profile?.stripeConnectAccountId ? "Setup needed" : "Cash only";
 

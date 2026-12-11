@@ -18,8 +18,9 @@ import { useAuth } from "@/context/AuthContext";
 import { WeatherProvider } from "@/context/WeatherContext";
 import { sendAdminNotif } from "@/lib/adminNotifications";
 import { db,storage } from "@/lib/firebase";
-import { doc,updateDoc } from "firebase/firestore";
-import { getDownloadURL,ref,uploadBytes } from "firebase/storage";
+import { deleteField,doc,updateDoc } from "firebase/firestore";
+import { hasIdDocument } from "@/lib/verificationDocuments";
+import { ref,uploadBytes } from "firebase/storage";
 import { ArrowLeft,Camera,Shield } from "lucide-react";
 import Link from "next/link";
 import { usePathname,useRouter,useSearchParams } from "next/navigation";
@@ -77,11 +78,12 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
       const storageRef = ref(storage, `verification/${user.uid}/id-photo`);
       const photo = await prepareImageUpload(file, 3200);
       await uploadBytes(storageRef, photo, { contentType: photo.type });
-      const downloadURL = await getDownloadURL(storageRef);
       // Only fields users may change themselves: idVerified, accountApproved and verificationNote
       // belong to the review team, and writing them is refused by the Firestore rules.
+      // The private Storage path is stored, never a download link.
       await updateDoc(doc(db, "users", user.uid), {
-        idPhotoUrl: downloadURL,
+        idPhotoPath: storageRef.fullPath,
+        idPhotoUrl: deleteField(),
         verificationStatus: "pending",
         idSubmittedAt: new Date(),
         updatedAt: new Date(),
@@ -104,7 +106,7 @@ function DashboardLayoutInner({ children }: { children: React.ReactNode }) {
   if (loading) return <LoadingScreen />;
   if (!user || !profile) return <LoadingScreen />;
 
-  const hasIdPhoto = !!(profile as unknown as Record<string, unknown>).idPhotoUrl;
+  const hasIdPhoto = hasIdDocument(profile);
   const isAdmin = profile.role === "admin" || profile.role === "employee";
   const isClient = profile.role === "client";
   const verificationRejected = profile.verificationStatus === "rejected";

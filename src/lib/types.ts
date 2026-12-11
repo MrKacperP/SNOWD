@@ -108,7 +108,8 @@ export interface UserProfile {
   lng?: number;
   // Payment preferences
   preferredPaymentMethod?: PaymentMethod;
-  // ID Verification
+  // ID Verification. New uploads store a private Storage path; idPhotoUrl is the legacy download URL.
+  idPhotoPath?: string;
   idPhotoUrl?: string;
   idVerified?: boolean;
   // Account approval (operators only — clients are auto-approved)
@@ -129,6 +130,8 @@ export interface UserProfile {
   stripeConnectAccountId?: string;
   stripeAccountStatus?: "connected" | "pending" | "disabled" | "failed";
   stripeEnabledJobsOnly?: boolean;
+  /** Public profiles only: whether the operator can take card payments (derived on the server). */
+  acceptsCard?: boolean;
 }
 
 export interface ClientProfile extends UserProfile {
@@ -156,6 +159,8 @@ export interface OperatorProfile extends UserProfile {
   role: "operator";
   businessName?: string;
   isStudent: boolean;
+  studentTranscriptPath?: string;
+  /** Legacy download URL; new uploads store studentTranscriptPath. */
   studentTranscriptUrl?: string;
   age?: number;
   bio: string;
