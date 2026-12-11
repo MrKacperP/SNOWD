@@ -29,7 +29,7 @@ import { initials } from "~/lib/format";
 import { BrandLoading } from "./brand";
 import { RefreshFlake } from "./RefreshFlake";
 import { colors, radius, shadow, space, type } from "~/lib/theme";
-import { Badge as DSBadge, Button as DSButton, Card as DSCard, Chip as DSChip, EmptyState, Icon as DSIcon, ListRow, SectionHeader, Surface as DSSurface, elevation, radius as dsRadius, type BadgeTone } from "~/design";
+import { Badge as DSBadge, Button as DSButton, Card as DSCard, Chip as DSChip, EmptyState, Icon as DSIcon, ListRow, SectionHeader, Surface as DSSurface, elevation, radius as dsRadius, textScaleCap, type BadgeTone } from "~/design";
 
 type SymbolName = SymbolViewProps["name"];
 
@@ -349,7 +349,9 @@ const NOTICE_ICONS: Record<Tone, SymbolName> = {
 };
 
 /** A message about what just happened or what to do. The icon says the tone, so colour is never the only cue. */
-export function Notice({ text, tone = "red" }: { text?: string; tone?: Tone }) {
+/** `inDock`: shown in a floating BottomBar, where it grows only to the display cap so the dock
+ *  never covers most of the screen at the largest text sizes. */
+export function Notice({ text, tone = "red", inDock }: { text?: string; tone?: Tone; inDock?: boolean }) {
   if (!text) return null;
   const c = toneColors[tone];
   return (
@@ -357,7 +359,7 @@ export function Notice({ text, tone = "red" }: { text?: string; tone?: Tone }) {
       <View style={{ paddingTop: 2 }}>
         <Icon name={NOTICE_ICONS[tone]} size={17} color={c.fg} />
       </View>
-      <Text style={{ flex: 1, color: c.fg, fontSize: 15, lineHeight: 21, fontWeight: "600" }}>{text}</Text>
+      <Text style={{ flex: 1, color: c.fg, fontSize: 15, lineHeight: 21, fontWeight: "600" }} maxFontSizeMultiplier={inDock ? textScaleCap.display : undefined}>{text}</Text>
     </View>
   );
 }

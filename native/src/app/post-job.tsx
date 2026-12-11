@@ -15,7 +15,7 @@ import { carsForSize, fitLayout } from "~/components/onboarding/Driveway";
 import { HomeMap } from "~/components/onboarding/MapInputs";
 import { YardPicker } from "~/components/onboarding/YardPicker";
 import { Button, Chip, Icon, Notice } from "~/components/ui";
-import { BottomBar, elevation, radius as dsRadius, SheetHeader, Txt, typeScale } from "~/design";
+import { BottomBar, elevation, radius as dsRadius, SheetHeader, textScaleCap, Txt, typeScale } from "~/design";
 import { useAuth } from "~/context/auth";
 import { api, API_URL, requestId } from "~/lib/api";
 import { money } from "~/lib/format";
@@ -252,9 +252,9 @@ export default function PostJob() {
 
       {/* The main action floats on a glass dock above the form. */}
       <BottomBar bottomInset={insets.bottom} onHeight={setDockHeight}>
-        <Notice text={error} />
+        <Notice text={error} inDock />
         <Button title={`Post job · ${money(total)}`} icon="megaphone.fill" loading={busy} onPress={submit} />
-        <Txt variant="footnote" color="textSecondary" style={{ textAlign: "center" }}>Nearby shovelers get notified. Nothing is charged until one accepts.</Txt>
+        <Txt variant="footnote" color="textSecondary" style={{ textAlign: "center" }} maxFontSizeMultiplier={textScaleCap.display}>Nearby shovelers get notified. Nothing is charged until one accepts.</Txt>
       </BottomBar>
 
       {/* Change the address: the same map as onboarding (search, locate me, or move the pin). */}

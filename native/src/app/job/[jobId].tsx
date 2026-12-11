@@ -219,8 +219,8 @@ export default function JobScreen() {
       {/* The next step sits at the bottom of the screen, under your thumb. */}
       {hasBar ? (
         <BottomBar bottomInset={insets.bottom} onHeight={setDockHeight}>
-          <Notice text={actionState.error || payState.error} />
-          <Notice tone="green" text={actionState.success || payState.success} />
+          <Notice text={actionState.error || payState.error} inDock />
+          <Notice tone="green" text={actionState.success || payState.success} inDock />
           {barState.actions.length ? <JobActionButtons state={barState} showNotices={false} /> : null}
           {payState.actions.length ? <JobActionButtons state={payState} showNotices={false} /> : null}
         </BottomBar>

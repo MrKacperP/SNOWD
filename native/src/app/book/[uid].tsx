@@ -8,8 +8,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { calculateServicePrice } from "@/lib/marketplacePricing";
 import { formatServiceAddress, profileLocation, type ServiceLocation } from "@/lib/serviceLocations";
 import { SERVICE_LABELS, SHOVELING_SERVICES, type ClientProfile, type OperatorProfile, type ServiceType } from "@/lib/types";
+import { useLargeText } from "~/components/dashboard";
 import { Avatar, Button, Chip, Icon, Loading, Notice } from "~/components/ui";
-import { BottomBar, fontFamily, radius, SheetHeader, Surface, Txt, typeScale, useTheme } from "~/design";
+import { BottomBar, fontFamily, radius, SheetHeader, Surface, textScaleCap, Txt, typeScale, useTheme } from "~/design";
 import type { SymbolViewProps } from "expo-symbols";
 import { useAuth } from "~/context/auth";
 import { api, requestId, API_URL } from "~/lib/api";
@@ -42,6 +43,8 @@ export default function Book() {
   const { uid } = useLocalSearchParams<{ uid: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // With very large text, who and where wrap in full: they're what the person is confirming.
+  const { large } = useLargeText();
   const { profile } = useAuth();
   const { color } = useTheme();
   const { quote: currentQuote, pricingReady, pricingError, refreshPricing } = useMarketplacePolicy(API_URL);
@@ -143,7 +146,7 @@ export default function Book() {
           <Avatar uri={operator.logoUrl || operator.avatar} name={name} size={44} />
           <View style={{ flex: 1, gap: 2 }}>
             <Txt variant="footnote" color="textSecondary">You’re requesting</Txt>
-            <Txt variant="title3" numberOfLines={1}>{name}</Txt>
+            <Txt variant="title3" numberOfLines={large ? undefined : 1} maxFontSizeMultiplier={textScaleCap.display}>{name}</Txt>
           </View>
         </Surface>
 
@@ -158,7 +161,7 @@ export default function Book() {
           ) : null}
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
             <Bubble icon="mappin.and.ellipse" />
-            <Text style={[type.body, { flex: 1, color: location ? colors.ink : colors.muted }]} numberOfLines={2}>
+            <Text style={[type.body, { flex: 1, color: location ? colors.ink : colors.muted }]} numberOfLines={large ? undefined : 2}>
               {formatServiceAddress(location) || "No address yet. Add one in Profile → Properties."}
             </Text>
           </View>
@@ -233,8 +236,9 @@ export default function Book() {
           )}
           {fee > 0 ? <Line label="Card & booking fee" value={money(fee)} /> : null}
           <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: color.separator, marginVertical: 4 }} />
-          <View style={{ flexDirection: "row", alignItems: "baseline" }}>
-            <Txt variant="headline" style={{ flex: 1 }}>Total{method === "cash" ? " · cash" : " · card"}</Txt>
+          {/* With very large text the total moves under its label, so neither breaks mid-word. */}
+          <View style={[{ flexDirection: "row", alignItems: "baseline" }, large && { flexDirection: "column", alignItems: "flex-start" }]}>
+            <Txt variant="headline" style={large ? undefined : { flex: 1 }}>Total{method === "cash" ? " · cash" : " · card"}</Txt>
             <Txt variant="metricSmall">{money(total)}</Txt>
           </View>
           <Txt variant="footnote" color="textSecondary">
@@ -246,7 +250,7 @@ export default function Book() {
       {/* The main action floats on a glass dock above the form. Problems show right above the button
           that caused them, never off-screen. */}
       <BottomBar bottomInset={insets.bottom} onHeight={setDockHeight}>
-        <Notice text={error} />
+        <Notice text={error} inDock />
         <Button title={`Send request · ${money(total)}`} icon="paperplane.fill" loading={busy} onPress={submit} />
       </BottomBar>
     </View>
@@ -266,9 +270,10 @@ function Bubble({ icon }: { icon: SymbolName }) {
 }
 
 function Line({ label, value }: { label: string; value: string }) {
+  const { large } = useLargeText();
   return (
-    <View style={{ flexDirection: "row", gap: space.md }}>
-      <Txt variant="callout" color="textSecondary" style={{ flex: 1 }} numberOfLines={1}>{label}</Txt>
+    <View style={[{ flexDirection: "row", gap: space.md }, large && { flexDirection: "column", gap: 0 }]}>
+      <Txt variant="callout" color="textSecondary" style={large ? undefined : { flex: 1 }} numberOfLines={large ? undefined : 1}>{label}</Txt>
       <Txt variant="callout" style={{ fontFamily: fontFamily.semibold, fontVariant: ["tabular-nums"] }} numberOfLines={1}>{value}</Txt>
     </View>
   );
@@ -277,7 +282,7 @@ function Line({ label, value }: { label: string; value: string }) {
 function Part({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
     <View style={{ gap: space.sm }}>
-      <View style={{ flexDirection: "row", alignItems: "baseline", gap: space.sm, paddingHorizontal: space.xs }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: space.sm, paddingHorizontal: space.xs }}>
         <Txt accessibilityRole="header" variant="overline" color="textSecondary">{title}</Txt>
         {hint ? <Txt variant="footnote" color="textTertiary">{hint}</Txt> : null}
       </View>
@@ -297,6 +302,7 @@ function Strip({ children }: { children: ReactNode }) {
 
 /** A half-width radio choice, so two options sit side by side. The second line says what picking it means. */
 function Tile({ icon, title, body, selected, onPress }: { icon: SymbolName; title: string; body?: string; selected: boolean; onPress: () => void }) {
+  const { large } = useLargeText();
   return (
     <Pressable
       accessibilityRole="radio"
@@ -307,8 +313,8 @@ function Tile({ icon, title, body, selected, onPress }: { icon: SymbolName; titl
     >
       <Icon name={selected ? "checkmark.circle.fill" : icon} size={20} color={selected ? colors.accent : colors.muted} />
       <View style={{ flex: 1 }}>
-        <Txt variant="headline" numberOfLines={1}>{title}</Txt>
-        {body ? <Txt variant="footnote" style={{ fontVariant: ["tabular-nums"], color: selected ? colors.accentDark : colors.muted }} numberOfLines={1}>{body}</Txt> : null}
+        <Txt variant="headline" numberOfLines={large ? undefined : 1}>{title}</Txt>
+        {body ? <Txt variant="footnote" style={{ fontVariant: ["tabular-nums"], color: selected ? colors.accentDark : colors.muted }} numberOfLines={large ? undefined : 1}>{body}</Txt> : null}
       </View>
     </Pressable>
   );
