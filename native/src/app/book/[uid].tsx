@@ -53,6 +53,8 @@ export default function Book() {
   const [method, setMethod] = useState<"credit" | "cash">("cash");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // The dock's real height: it grows with large text and error notices, and the receipt must clear it.
+  const [dockHeight, setDockHeight] = useState(0);
   const attempt = useRef<{ key: string; id: string } | null>(null);
   const home = profileLocation(profile as Partial<ClientProfile> | null);
   // Book at the main house or any saved property, as on the website.
@@ -135,7 +137,7 @@ export default function Book() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       {/* The sheet's title row, with a plain way out. */}
       <SheetHeader title="Request service" onCancel={() => router.back()} />
-      <ScrollView contentInsetAdjustmentBehavior="never" alwaysBounceVertical={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.xl, paddingBottom: insets.bottom + 132 }}>
+      <ScrollView contentInsetAdjustmentBehavior="never" alwaysBounceVertical={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.xl, paddingBottom: (dockHeight || insets.bottom + 116) + space.lg }}>
         {/* Who you're asking, in a card so it never blends into the nav bar. */}
         <Surface elevation="level0" style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md }}>
           <Avatar uri={operator.logoUrl || operator.avatar} name={name} size={44} />
@@ -243,7 +245,7 @@ export default function Book() {
 
       {/* The main action floats on a glass dock above the form. Problems show right above the button
           that caused them, never off-screen. */}
-      <BottomBar bottomInset={insets.bottom}>
+      <BottomBar bottomInset={insets.bottom} onHeight={setDockHeight}>
         <Notice text={error} />
         <Button title={`Send request · ${money(total)}`} icon="paperplane.fill" loading={busy} onPress={submit} />
       </BottomBar>

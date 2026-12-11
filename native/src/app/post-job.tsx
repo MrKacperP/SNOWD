@@ -43,6 +43,8 @@ const bookable = (list?: string[]) => (list || []).filter((s): s is ServiceType 
 export default function PostJob() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // The dock's real height: it grows with large text and error notices, and the last section must clear it.
+  const [dockHeight, setDockHeight] = useState(0);
   const { user, profile } = useAuth();
   const client = profile as Partial<ClientProfile> | null;
   const { quote, pricingReady, pricingError, refreshPricing } = useMarketplacePolicy(API_URL);
@@ -156,7 +158,7 @@ export default function PostJob() {
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <SheetHeader title="Post a job" onCancel={() => router.back()} />
 
-      <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.xl, paddingBottom: insets.bottom + 170 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.xl, paddingBottom: (dockHeight || insets.bottom + 150) + space.lg }}>
         {/* Their properties along the top; the map below shows the one chosen. */}
         {profile?.role === "client" ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -249,7 +251,7 @@ export default function PostJob() {
       </ScrollView>
 
       {/* The main action floats on a glass dock above the form. */}
-      <BottomBar bottomInset={insets.bottom}>
+      <BottomBar bottomInset={insets.bottom} onHeight={setDockHeight}>
         <Notice text={error} />
         <Button title={`Post job · ${money(total)}`} icon="megaphone.fill" loading={busy} onPress={submit} />
         <Txt variant="footnote" color="textSecondary" style={{ textAlign: "center" }}>Nearby shovelers get notified. Nothing is charged until one accepts.</Txt>

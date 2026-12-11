@@ -39,6 +39,8 @@ export default function JobScreen() {
   const [success, setSuccess] = useState("");
   const [photoOpen, setPhotoOpen] = useState(false);
   const insets = useSafeAreaInsets();
+  // The dock's real height: it grows with large text, two rows of actions and notices.
+  const [dockHeight, setDockHeight] = useState(0);
   const appTheme = useAppTheme();
   const actionState = useJobActions(job);
   const payState = useJobActions(job, { list: paymentActions });
@@ -138,7 +140,7 @@ export default function JobScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Stack.Screen options={{ title: `Order #${orderNumber(job)}`, headerShown: false }} />
-      <Screen contentInsetAdjustmentBehavior="never" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentStyle={{ padding: 0, gap: space.md, paddingBottom: hasBar ? (barState.actions.length && payState.actions.length ? 172 : 104) + insets.bottom + space.lg : space.xl }} onRefresh={() => undefined}>
+      <Screen contentInsetAdjustmentBehavior="never" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentStyle={{ padding: 0, gap: space.md, paddingBottom: hasBar ? (dockHeight || (barState.actions.length && payState.actions.length ? 172 : 104) + insets.bottom) + space.lg : space.xl }} onRefresh={() => undefined}>
         {/* The order number on a coloured band: back on the left, the "…" menu on the right. */}
         <TabHeader
           tone={headerTone}
@@ -216,7 +218,7 @@ export default function JobScreen() {
 
       {/* The next step sits at the bottom of the screen, under your thumb. */}
       {hasBar ? (
-        <BottomBar bottomInset={insets.bottom}>
+        <BottomBar bottomInset={insets.bottom} onHeight={setDockHeight}>
           <Notice text={actionState.error || payState.error} />
           <Notice tone="green" text={actionState.success || payState.success} />
           {barState.actions.length ? <JobActionButtons state={barState} showNotices={false} /> : null}

@@ -347,10 +347,12 @@ export function SheetHeader({ title, onCancel, cancelLabel = "Cancel", trailing 
 /**
  * The glass dock at the bottom of a screen that holds its main action, floating above the
  * content (job detail, the request sheet). Pass the safe-area bottom inset.
+ * The dock grows with large text and error notices, so pad the scroll content by the height
+ * `onHeight` reports rather than a fixed number, or the last content hides under the dock.
  */
-export function BottomBar({ children, bottomInset = 0, style }: { children: ReactNode; bottomInset?: number; style?: StyleProp<ViewStyle> }) {
+export function BottomBar({ children, bottomInset = 0, style, onHeight }: { children: ReactNode; bottomInset?: number; style?: StyleProp<ViewStyle>; /** Called with the dock's full height (safe area included) whenever it changes. */ onHeight?: (height: number) => void }) {
   return (
-    <View pointerEvents="box-none" style={[styles.bottomBarWrap, { paddingBottom: Math.max(bottomInset, space.md) }, style]}>
+    <View pointerEvents="box-none" onLayout={onHeight ? (e) => onHeight(Math.ceil(e.nativeEvent.layout.height)) : undefined} style={[styles.bottomBarWrap, { paddingBottom: Math.max(bottomInset, space.md) }, style]}>
       <GlassSurface radius={radius.sheet} style={styles.bottomBar}>
         {children}
       </GlassSurface>
