@@ -15,7 +15,7 @@ import { useLiveHeaderTone } from "~/lib/headerTone";
 import { db } from "~/lib/firebase";
 import { chooseUpload, uploadFile } from "~/lib/uploads";
 import { brand, colors, space, stepColor } from "~/lib/theme";
-import { elevation, PressableScale, radius as dsRadius, Txt, typeScale } from "~/design";
+import { elevation, PressableScale, radius as dsRadius, textScaleCap, Txt, typeScale, useAccessibilityText } from "~/design";
 import { idState } from "~/lib/verification";
 
 /** The year an account was made; Firestore hands back either a Date or a Timestamp. */
@@ -102,6 +102,9 @@ export default function Profile() {
       ]
     : null;
   const addressPath = operator ? "/settings/service-area" : "/settings/property?id=home";
+  // At the accessibility sizes the header text stops at the display cap and wraps instead of
+  // truncating, and the next-step card stacks, so the card starts above the tab bar.
+  const stacked = useAccessibilityText();
 
   return (
     <>
@@ -138,16 +141,16 @@ export default function Profile() {
                 </View>
               </Pressable>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 }}>
-                <Text style={styles.name} numberOfLines={2}>{name}</Text>
+                <Text style={styles.name} numberOfLines={stacked ? undefined : 2} maxFontSizeMultiplier={textScaleCap.display}>{name}</Text>
                 {verified ? <Icon name="checkmark.seal.fill" size={20} color="#7ee2a8" /> : null}
               </View>
               {place ? (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
                   <Icon name="mappin" size={13} color={brand.onBlueSoft} />
-                  <Text style={styles.meta} numberOfLines={1}>{place}</Text>
+                  <Text style={[styles.meta, { flexShrink: 1 }]} numberOfLines={stacked ? undefined : 1} maxFontSizeMultiplier={textScaleCap.display}>{place}</Text>
                 </View>
               ) : null}
-              <Text style={styles.meta} numberOfLines={1}>{operator ? "Shoveler" : "Customer"}{since ? ` · Joined ${since}` : ""}</Text>
+              <Text style={[styles.meta, { textAlign: "center" }]} numberOfLines={stacked ? undefined : 1} maxFontSizeMultiplier={textScaleCap.display}>{operator ? "Shoveler" : "Customer"}{since ? ` · Joined ${since}` : ""}</Text>
             </View>
           </TabHeader>
 
@@ -158,11 +161,11 @@ export default function Profile() {
 
             {/* One next step at a time, most important first. */}
             {nudge ? (
-              <PressableScale depthScale={0.985} accessibilityLabel={`${nudge.title}. ${nudge.caption} Open`} onPress={() => go(nudge.path)} style={styles.nudge}>
+              <PressableScale depthScale={0.985} accessibilityLabel={`${nudge.title}. ${nudge.caption} Open`} onPress={() => go(nudge.path)} style={[styles.nudge, stacked && styles.nudgeStacked]}>
                 <View style={[styles.nudgeIcon, { backgroundColor: nudge.soft }]}>
                   <Icon name={nudge.icon} size={20} color={nudge.color} />
                 </View>
-                <View style={{ flex: 1, gap: 2 }}>
+                <View style={[{ gap: 2 }, stacked ? { alignSelf: "stretch" } : { flex: 1 }]}>
                   <Txt variant="headline">{nudge.title}</Txt>
                   <Txt variant="footnote" color="textSecondary">{nudge.caption}</Txt>
                   {nudge.progress !== undefined ? (
@@ -171,7 +174,7 @@ export default function Profile() {
                     </View>
                   ) : null}
                 </View>
-                <Icon name="chevron.right" size={13} color={colors.faint} />
+                {stacked ? null : <Icon name="chevron.right" size={13} color={colors.faint} />}
               </PressableScale>
             ) : null}
 
@@ -250,5 +253,6 @@ const styles = StyleSheet.create({
   statValue: { ...typeScale.metricSmall, color: colors.ink },
   progress: { height: 6, borderRadius: 3, backgroundColor: colors.surfaceAlt, overflow: "hidden", marginTop: 6 },
   editButton: { minHeight: 44, justifyContent: "center", marginVertical: -8 },
+  nudgeStacked: { flexDirection: "column", alignItems: "flex-start" },
   nudgeIcon: { width: 44, height: 44, borderRadius: dsRadius.sm, borderCurve: "continuous", alignItems: "center", justifyContent: "center" },
 });
