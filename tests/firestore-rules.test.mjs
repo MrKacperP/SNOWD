@@ -51,7 +51,10 @@ test('Firestore enforces verified cash listings, chat access, and server-owned p
     await env.withSecurityRulesDisabled(async context => {
       await updateDoc(doc(context.firestore(), 'jobs/cash'), { status: 'completed' });
     });
-    await assertSucceeds(updateDoc(doc(client, 'jobs/cash'), { reviewSubmitted: true }));
+    // Ratings on the job are written by the review route, not by either person.
+    await assertFails(updateDoc(doc(client, 'jobs/cash'), { reviewSubmitted: true }));
+    await assertFails(updateDoc(doc(client, 'jobs/cash'), { clientRating: 5, clientReview: 'Great' }));
+    await assertSucceeds(updateDoc(doc(operator, 'jobs/cash'), { operatorNotes: 'Gate code at side door' }));
     await assertFails(updateDoc(doc(client, 'jobs/cash'), { status: 'pending' }));
     await assertFails(updateDoc(doc(client, 'jobs/cash'), { status: 'cancelled' }));
     await assertFails(updateDoc(doc(operator, 'jobs/cash'), { price: 1 }));

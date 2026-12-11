@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import fs from 'node:fs';
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
-import { collection, deleteField, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, deleteField, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from 'firebase/firestore';
 
 // Private profiles (users/{uid}) are readable only by their owner and staff. Other people see the
 // server-written publicProfiles/{uid}, and "online now" lives in presence/{uid}.
@@ -94,6 +94,42 @@ test('people cannot award themselves ratings, review counts, job counts or badge
     // Customers start approved, as both onboarding flows write.
     const customer = env.authenticatedContext('customer').firestore();
     await assertSucceeds(setDoc(doc(customer, 'users/customer'), { role: 'client', idVerified: true, accountApproved: true, verificationStatus: 'approved' }));
+  } finally {
+    await env.cleanup();
+  }
+});
+
+// H1: reviews come only from the server's review route.
+test('reviews cannot be written, edited or removed from the apps', { skip: !process.env.FIRESTORE_EMULATOR_HOST }, async () => {
+  const [host, port] = process.env.FIRESTORE_EMULATOR_HOST.split(':');
+  const env = await initializeTestEnvironment({ projectId: 'demo-snowd-reviews', firestore: { host, port: Number(port), rules: fs.readFileSync('firestore.rules', 'utf8') } });
+  try {
+    await env.clearFirestore();
+    const review = { jobId: 'done', reviewerId: 'client', revieweeId: 'operator', clientId: 'client', operatorId: 'operator', rating: 1, comment: 'Late' };
+    await env.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore();
+      for (const [uid, role] of [['client', 'client'], ['operator', 'operator'], ['stranger', 'client'], ['admin', 'admin']]) await setDoc(doc(db, `users/${uid}`), { role });
+      await setDoc(doc(db, 'jobs/done'), { clientId: 'client', operatorId: 'operator', status: 'completed' });
+      await setDoc(doc(db, 'reviews/done_client'), review);
+    });
+    const client = env.authenticatedContext('client').firestore();
+    const operator = env.authenticatedContext('operator').firestore();
+    const stranger = env.authenticatedContext('stranger').firestore();
+    const admin = env.authenticatedContext('admin').firestore();
+    // No direct creates, even by the job's own customer, and no fake reviews from strangers.
+    await assertFails(setDoc(doc(client, 'reviews/done_client_2'), { ...review, rating: 5 }));
+    await assertFails(setDoc(doc(stranger, 'reviews/x'), { ...review, reviewerId: 'stranger', rating: 5 }));
+    await assertFails(setDoc(doc(operator, 'reviews/self'), { ...review, reviewerId: 'operator', revieweeId: 'operator', rating: 5 }));
+    // The reviewed operator can't edit or delete a bad review; the author can't swap it later.
+    await assertFails(updateDoc(doc(operator, 'reviews/done_client'), { rating: 5 }));
+    await assertFails(deleteDoc(doc(operator, 'reviews/done_client')));
+    await assertFails(updateDoc(doc(client, 'reviews/done_client'), { rating: 5 }));
+    await assertFails(deleteDoc(doc(client, 'reviews/done_client')));
+    // Both people on the job can still read it; an admin can moderate.
+    await assertSucceeds(getDoc(doc(client, 'reviews/done_client')));
+    await assertSucceeds(getDoc(doc(operator, 'reviews/done_client')));
+    await assertFails(getDoc(doc(stranger, 'reviews/done_client')));
+    await assertSucceeds(deleteDoc(doc(admin, 'reviews/done_client')));
   } finally {
     await env.cleanup();
   }
