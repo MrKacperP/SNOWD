@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
-import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import type { SymbolViewProps } from "expo-symbols";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -8,7 +8,6 @@ import {
   Keyboard,
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Switch,
   Text,
@@ -22,19 +21,20 @@ import {
   type ViewStyle,
 } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
-import Animated, { useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
+import Animated, { useAnimatedRef, useAnimatedScrollHandler, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 import { useAuth } from "~/context/auth";
 import { initials } from "~/lib/format";
-import { BrandLoading, PENGUIN, PenguinLoader } from "./brand";
+import { BrandLoading } from "./brand";
 import { RefreshFlake } from "./RefreshFlake";
-import { colors, radius, shadow, space, tap, type } from "~/lib/theme";
+import { colors, radius, shadow, space, type } from "~/lib/theme";
+import { Badge as DSBadge, Button as DSButton, Card as DSCard, Chip as DSChip, EmptyState, Icon as DSIcon, ListRow, SectionHeader, Surface as DSSurface, elevation, radius as dsRadius, type BadgeTone } from "~/design";
 
 type SymbolName = SymbolViewProps["name"];
 
 export function Icon({ name, size = 20, color = colors.ink, weight = "semibold" }: { name: SymbolName; size?: number; color?: string; weight?: "regular" | "medium" | "semibold" | "bold" }) {
-  return <SymbolView name={name} size={size} tintColor={color} weight={weight} />;
+  return <DSIcon name={name} size={size} color={color} weight={weight} />;
 }
 
 /** Tab order, so a sideways swipe on a tab's page moves to the tab next to it. */
@@ -225,62 +225,27 @@ export function Screen({ children, contentStyle, onRefresh, scrollY, topKey, ...
   );
 }
 
+/** A solid content card. Same as the design system's Card (see ~/design). */
 export function Card({ children, style, onPress }: { children: ReactNode; style?: StyleProp<ViewStyle>; onPress?: () => void }) {
-  if (!onPress) return <View style={[styles.card, style]}>{children}</View>;
-  return (
-    <Pressable accessibilityRole="button" onPress={() => { void Haptics.selectionAsync(); onPress(); }} style={({ pressed }) => [styles.card, style, pressed && styles.pressed]}>
-      {children}
-    </Pressable>
-  );
+  return <DSCard style={style} onPress={onPress}>{children}</DSCard>;
 }
 
-type ButtonProps = Omit<PressableProps, "children" | "style"> & {
+type ButtonProps = {
   title: string;
   variant?: "primary" | "secondary" | "danger" | "ghost" | "dark";
   icon?: SymbolName;
   loading?: boolean;
   small?: boolean;
+  disabled?: boolean;
+  onPress?: PressableProps["onPress"];
   style?: StyleProp<ViewStyle>;
+  accessibilityHint?: string;
+  accessibilityLabel?: string;
 };
 
-export function Button({ title, variant = "primary", icon, loading, small, disabled, onPress, style, ...props }: ButtonProps) {
-  const palette = {
-    primary: { bg: colors.accent, fg: "#fff", border: colors.accent },
-    dark: { bg: colors.ink, fg: "#fff", border: colors.ink },
-    secondary: { bg: colors.surface, fg: colors.ink, border: colors.border },
-    danger: { bg: colors.surface, fg: colors.danger, border: "#f3c4c4" },
-    ghost: { bg: "transparent", fg: colors.accent, border: "transparent" },
-  }[variant];
-  const off = disabled || loading;
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      accessibilityState={{ disabled: !!off, busy: !!loading }}
-      disabled={off}
-      onPress={(event) => {
-        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        onPress?.(event);
-      }}
-      style={({ pressed }) => [
-        styles.button,
-        small && styles.buttonSmall,
-        { backgroundColor: palette.bg, borderColor: palette.border, opacity: off ? 0.5 : 1 },
-        pressed && styles.pressed,
-        style,
-      ]}
-      {...props}
-    >
-      {loading ? (
-        <ActivityIndicator color={palette.fg} />
-      ) : (
-        <>
-          {icon ? <Icon name={icon} size={small ? 15 : 17} color={palette.fg} /> : null}
-          <Text style={[styles.buttonText, small && { fontSize: 15 }, { color: palette.fg }]}>{title}</Text>
-        </>
-      )}
-    </Pressable>
-  );
+/** The legacy button API, drawn by the design system's Button (`small` is size "sm"). */
+export function Button({ small, onPress, ...props }: ButtonProps) {
+  return <DSButton {...props} size={small ? "sm" : "md"} onPress={onPress ?? undefined} />;
 }
 
 /**
@@ -347,69 +312,31 @@ const toneColors = {
 };
 export type Tone = keyof typeof toneColors;
 
+const BADGE_TONES: Record<Tone, BadgeTone> = { blue: "accent", green: "success", orange: "highlight", red: "danger", gray: "neutral" };
+
 export function Badge({ label, tone = "gray" }: { label: string; tone?: Tone }) {
-  const c = toneColors[tone];
-  return (
-    <View style={{ backgroundColor: c.bg, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, alignSelf: "flex-start" }}>
-      <Text style={{ color: c.fg, fontSize: 13, fontWeight: "700" }}>{label}</Text>
-    </View>
-  );
+  return <DSBadge label={label} tone={BADGE_TONES[tone]} />;
 }
 
 export function Chip({ label, selected, onPress, icon }: { label: string; selected?: boolean; onPress?: () => void; icon?: SymbolName }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: !!selected }}
-      hitSlop={{ top: 2, bottom: 2 }}
-      onPress={() => {
-        void Haptics.selectionAsync();
-        onPress?.();
-      }}
-      style={({ pressed }) => [styles.chip, selected && styles.chipOn, pressed && styles.pressed]}
-    >
-      {icon ? <Icon name={icon} size={15} color={selected ? "#fff" : colors.ink} /> : null}
-      <Text style={{ color: selected ? "#fff" : colors.ink, fontWeight: "600", fontSize: 15 }}>{label}</Text>
-    </Pressable>
-  );
+  return <DSChip label={label} selected={selected} onPress={onPress} icon={icon} />;
 }
 
-export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
+export function SectionTitle({ children, action }: { children: string; action?: ReactNode }) {
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: space.sm }}>
-      <Text accessibilityRole="header" style={type.overline}>{children}</Text>
-      {action}
+    <View style={{ marginTop: space.sm }}>
+      <SectionHeader title={children} action={action} />
     </View>
   );
 }
 
 export function Empty({ icon, title, body, action }: { icon: SymbolName; title: string; body?: string; action?: ReactNode }) {
-  return (
-    <View style={{ alignItems: "center", paddingVertical: 48, paddingHorizontal: space.xl, gap: space.md }}>
-      <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: colors.accentSoft, alignItems: "center", justifyContent: "center" }}>
-        <Icon name={icon} size={28} color={colors.accent} />
-      </View>
-      <Text accessibilityRole="header" style={[type.headline, { textAlign: "center" }]}>{title}</Text>
-      {body ? <Text style={[type.callout, { textAlign: "center" }]}>{body}</Text> : null}
-      {action}
-    </View>
-  );
+  return <EmptyState icon={icon} title={title} body={body} action={action} />;
 }
 
-export function Row({ icon, label, value, onPress, tint = colors.ink, last }: { icon: SymbolName; label: string; value?: string; onPress?: () => void; tint?: string; last?: boolean }) {
-  return (
-    <Pressable accessibilityRole={onPress ? "button" : undefined} accessibilityLabel={value ? `${label}, ${value}` : label} onPress={onPress} disabled={!onPress} style={({ pressed }) => [styles.row, !last && styles.rowBorder, pressed && { backgroundColor: colors.surfaceAlt }]}>
-      <View style={styles.rowIcon}>
-        <Icon name={icon} size={17} color={tint} />
-      </View>
-      <Text style={[type.body, { flex: 1, color: tint }]} numberOfLines={1}>
-        {label}
-      </Text>
-      {value ? <Text style={[type.callout, { maxWidth: "50%" }]} numberOfLines={1}>{value}</Text> : null}
-      {onPress ? <Icon name="chevron.right" size={13} color={colors.faint} /> : null}
-    </Pressable>
-  );
+/** A settings-style row; drawn by the design system's ListRow. A danger/accent `tint` colours the whole row. */
+export function Row({ icon, label, value, onPress, tint, last }: { icon: SymbolName; label: string; value?: string; onPress?: () => void; tint?: string; last?: boolean }) {
+  return <ListRow icon={icon} title={label} value={value} onPress={onPress} last={last} destructive={tint === colors.danger} accent={tint === colors.accent} iconTint={tint && tint !== colors.danger && tint !== colors.accent ? tint : undefined} />;
 }
 
 const NOTICE_ICONS: Record<Tone, SymbolName> = {
@@ -520,7 +447,11 @@ export function Loading({ message }: { message?: string }) {
 
 /** A white card holding a list of Rows, like an iOS grouped table section. */
 export function Group({ children }: { children: ReactNode }) {
-  return <View style={[styles.card, { padding: 0, gap: 0, overflow: "hidden" }]}>{children}</View>;
+  return (
+    <DSSurface padded={false} elevation="level0" style={{ gap: 0, overflow: "hidden" }}>
+      {children}
+    </DSSurface>
+  );
 }
 
 /** A labelled switch with a sentence of explanation underneath. */
@@ -610,18 +541,13 @@ export function SaveBar({ dirty, saving, onSave, title = "Save changes", bottomI
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, gap: space.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, ...shadow },
+  // Same face as the design system's Surface (level1).
+  card: { backgroundColor: colors.surface, borderRadius: dsRadius.lg, borderCurve: "continuous", padding: space.lg, gap: space.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, ...elevation.level1 },
   pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
-  // Every control is at least 44pt tall and grows with the text, so larger system text never clips.
-  button: { minHeight: 54, borderRadius: radius.md, borderWidth: 1, paddingHorizontal: space.lg, paddingVertical: 10, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm },
-  buttonSmall: { minHeight: tap, paddingHorizontal: space.lg, paddingVertical: 8, borderRadius: radius.md },
-  buttonText: { fontSize: 17, fontWeight: "700", textAlign: "center", flexShrink: 1 },
   label: { fontSize: 15, fontWeight: "600", color: colors.ink },
   input: { minHeight: 54, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.borderStrong, backgroundColor: colors.surface, paddingHorizontal: space.lg, paddingVertical: 12, fontSize: 17, color: colors.ink },
   inputFocused: { borderColor: colors.accent, backgroundColor: "#fbfcff" },
   reveal: { position: "absolute", right: 6, top: 0, bottom: 0, minWidth: 60, alignItems: "center", justifyContent: "center" },
-  chip: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 16, paddingVertical: 8, minHeight: 42, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.borderStrong },
-  chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
   option: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.lg, minHeight: 72, borderRadius: radius.lg, borderWidth: 2, borderColor: colors.border, backgroundColor: colors.surface },
   optionOn: { borderColor: colors.accent, backgroundColor: "#f7f9ff" },
   optionIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: colors.accentSoft, alignItems: "center", justifyContent: "center" },
@@ -636,5 +562,4 @@ const styles = StyleSheet.create({
   autosave: { position: "absolute", alignSelf: "center", flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, ...shadow },
   autosaveInline: { position: "relative", alignSelf: "auto", shadowOpacity: 0, borderWidth: 0, backgroundColor: "transparent", paddingHorizontal: 4 },
   saveBar: { flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, paddingTop: space.md, backgroundColor: colors.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  rowIcon: { width: 32, height: 32, borderRadius: 9, backgroundColor: colors.surfaceAlt, alignItems: "center", justifyContent: "center" },
 });
