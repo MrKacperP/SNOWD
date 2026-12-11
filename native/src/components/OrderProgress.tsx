@@ -3,6 +3,7 @@ import { Text, View } from "react-native";
 import Animated, { Easing, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withTiming } from "react-native-reanimated";
 import type { Job, JobStatus } from "@/lib/types";
 import { colors, stepColor, stepColors, type } from "~/lib/theme";
+import { textScaleCap } from "~/design";
 import { Icon } from "./ui";
 
 /** The five stages every work order moves through, in the same words the website uses. */
@@ -127,8 +128,9 @@ export function CurrentStep({ job, operator, note, eta }: { job: Job; operator: 
         <View style={{ width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: tone.bar }}>
           <Icon name={cancelled ? "xmark" : job.status === "completed" ? "checkmark" : step?.icon || "circle"} size={14} color="#fff" weight="bold" />
         </View>
-        <Text style={{ flex: 1, fontSize: 19, lineHeight: 24, fontWeight: "800", color: tone.text }} numberOfLines={1}>{title}</Text>
-        {!cancelled ? <Text style={[type.caption, { fontVariant: ["tabular-nums"] }]}>{`${current + 1} of ${ORDER_STEPS.length}`}</Text> : null}
+        {/* The status is the point of the screen: it wraps rather than truncating, up to the display cap. */}
+        <Text style={{ flex: 1, fontSize: 19, lineHeight: 24, fontWeight: "800", color: tone.text }} maxFontSizeMultiplier={textScaleCap.display}>{title}</Text>
+        {!cancelled ? <Text style={[type.caption, { fontVariant: ["tabular-nums"] }]} maxFontSizeMultiplier={textScaleCap.display}>{`${current + 1} of ${ORDER_STEPS.length}`}</Text> : null}
       </View>
       {line ? <Text style={[type.callout, { color: colors.muted }]}>{line}</Text> : null}
       {eta ? (

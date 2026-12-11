@@ -20,7 +20,7 @@ import { api } from "~/lib/api";
 import { personName, useJob, usePeople } from "~/lib/data";
 import { money } from "~/lib/format";
 import { colors, radius, space, stepColor } from "~/lib/theme";
-import { BottomBar, IconButton, Txt } from "~/design";
+import { BottomBar, IconButton, textScaleCap, Txt } from "~/design";
 import { useAppTheme } from "~/lib/appearance";
 
 type IconName = Parameters<typeof Icon>[0]["name"];
@@ -157,7 +157,7 @@ export default function JobScreen() {
                 <Avatar uri={other?.logoUrl || other?.avatar} name={personName(other)} size={42} />
                 <View style={{ flex: 1, gap: 1 }}>
                   <Txt variant="footnote" color="textSecondary">{operator ? "Customer" : "Your shoveler"}</Txt>
-                  <Txt variant="headline" numberOfLines={1}>{personName(other)}</Txt>
+                  <Txt variant="headline" numberOfLines={2} maxFontSizeMultiplier={textScaleCap.display}>{personName(other)}</Txt>
                 </View>
                 <RoundAction icon="bubble.left.fill" label="Message" onPress={() => router.push(`/chat/${job.chatId}`)} />
                 {phone ? <RoundAction icon="phone.fill" label="Call" onPress={() => void Linking.openURL(`tel:${phone.replace(/[^\d+]/g, "")}`)} /> : null}
