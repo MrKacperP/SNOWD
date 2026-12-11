@@ -5,7 +5,7 @@ import { TabQuickMenu, type QuickTab } from "~/components/TabQuickMenu";
 import { useAuth } from "~/context/auth";
 import { useChats, useJobs } from "~/lib/data";
 import { useTabAvatar } from "~/components/TabAvatar";
-import { brand } from "~/lib/theme";
+import { glass, useTheme } from "~/design";
 
 export default function TabsLayout() {
   const { user, profile } = useAuth();
@@ -27,18 +27,24 @@ export default function TabsLayout() {
     [],
   );
   // Once there's a profile picture (a shoveler's business logo, else their photo), the Profile tab shows it.
-  const { icon: avatarIcon, renderer } = useTabAvatar((operator && profile?.logoUrl) || profile?.avatar || undefined, brand.electric);
+  const { color } = useTheme();
+  const { icon: avatarIcon, renderer } = useTabAvatar((operator && profile?.logoUrl) || profile?.avatar || undefined, color.accent);
   return (
     <>
     <NativeTabs
-      tintColor={brand.electric}
-      iconColor={{ default: brand.slate, selected: brand.electric }}
-      labelStyle={{ default: { fontSize: 15, fontWeight: "600", color: brand.slate }, selected: { fontSize: 15, fontWeight: "700", color: brand.electric } }}
-      badgeBackgroundColor="#ff6b2c"
+      // The tab bar is the app's main piece of glass: on iOS 26 the system draws it in Liquid Glass
+      // (and makes it solid under Reduce Transparency); older iOS gets the same material blur as
+      // GlassSurface's fallback. Colours come from the design tokens.
+      tintColor={color.accent}
+      iconColor={{ default: color.textSecondary, selected: color.accent }}
+      labelStyle={{ default: { fontSize: 15, fontWeight: "600", color: color.textSecondary }, selected: { fontSize: 15, fontWeight: "700", color: color.accent } }}
+      // White on this orange is 5.2:1; the old brighter orange was 2.8:1.
+      badgeBackgroundColor={color.badge}
+      blurEffect={glass.blur.light}
       // Icons only (each tab still has its name for VoiceOver); the bar never shrinks while scrolling.
       minimizeBehavior="never"
       labelVisibilityMode="unlabeled"
-      indicatorColor={brand.ice}
+      indicatorColor={color.accentSoft}
     >
       <NativeTabs.Trigger name="home">
         <NativeTabs.Trigger.Icon sf={{ default: "house", selected: "house.fill" }} md="home" />

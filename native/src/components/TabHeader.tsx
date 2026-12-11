@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme } from "~/lib/appearance";
 import { brand, ds, family, fadeInto, fadeIntoLong, gap, gradient } from "~/lib/theme";
 import type { HeaderTone } from "~/lib/headerTone";
 import { Snowfall } from "./brand";
+import { IconButton, typeScale } from "~/design";
 import { Icon } from "./ui";
 
 /**
@@ -58,11 +59,8 @@ export function TabHeader({ title, subtitle, right, children, onBack, tone, page
           />
         ) : null}
         <View style={styles.titleRow}>
-          {onBack ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={onBack} style={styles.back}>
-              <Icon name="chevron.left" size={19} color="#fff" weight="bold" />
-            </Pressable>
-          ) : null}
+          {/* Back is a control floating on the colour band, so it's glass (dark: white icon). */}
+          {onBack ? <IconButton icon="chevron.left" label="Back" appearance="dark" onPress={onBack} /> : null}
           <View style={{ flex: 1 }}>
             <Text accessibilityRole="header" style={styles.title} maxFontSizeMultiplier={1.4}>{title}</Text>
             {subtitle ? <Text style={[styles.subtitle, { color: theme.soft }]} maxFontSizeMultiplier={1.6}>{subtitle}</Text> : null}
@@ -133,12 +131,12 @@ const styles = StyleSheet.create({
     backgroundColor: brand.royal,
     backgroundImage: `linear-gradient(160deg, ${brand.royalDeep} 0%, ${brand.royal} 45%, ${ds.accent} 85%, ${ds.accentIndigo} 100%)`,
   },
-  back: { width: 42, height: 42, borderRadius: 21, backgroundColor: "rgba(255,255,255,0.18)", alignItems: "center", justifyContent: "center" },
   titleRow: { flexDirection: "row", alignItems: "center", gap: gap.x3, minHeight: 44 },
-  title: { fontFamily: family.heading, fontSize: 32, lineHeight: 38, letterSpacing: -1, color: "#fff" },
-  subtitle: { fontFamily: family.body, fontSize: 15, lineHeight: 20, color: brand.onBlueSoft },
-  search: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: 14, backgroundColor: "#fff" },
-  searchInput: { flex: 1, fontFamily: family.body, fontSize: 16, color: ds.ink, paddingVertical: 10 },
+  title: { ...typeScale.largeTitle, letterSpacing: -1, color: "#fff" },
+  subtitle: { ...typeScale.subhead, color: brand.onBlueSoft },
+  // The search box is where you type, so it stays solid white (legible) rather than glass.
+  search: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: 14, borderCurve: "continuous", backgroundColor: "#fff" },
+  searchInput: { flex: 1, ...typeScale.callout, color: ds.ink, paddingVertical: 10 },
   pill: {
     overflow: "hidden",
     paddingHorizontal: 14,

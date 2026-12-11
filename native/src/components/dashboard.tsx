@@ -15,6 +15,7 @@ import { brand, ds, family, gap, gradient, stepColor, tap } from "~/lib/theme";
 import { useAppTheme } from "~/lib/appearance";
 import { PENGUIN, Skeleton, Snowfall } from "./brand";
 import { useJobActions } from "./JobActions";
+import { IconButton, ListGroup, ListRow, radius } from "~/design";
 import { BigButton, ScalePress, Surface } from "./kit";
 import { ORDER_STEPS, ProgressBar, stepIndex } from "./OrderProgress";
 import { Pulse, timeLeft } from "./PendingPost";
@@ -85,10 +86,8 @@ export function HomeTopBar({ unread, onBell, avatar, name, onProfile, pictureLab
         <Text style={styles.wordmark} maxFontSizeMultiplier={1.3}>SNOWD</Text>
       </View>
       <View style={styles.topActions}>
-        <ScalePress haptic="light" accessibilityLabel={unread ? `Updates, ${unread} unread` : "Updates"} onPress={onBell} style={styles.topButton}>
-          <Icon name="bell" size={21} color="#fff" />
-          {unread ? <View style={styles.unreadDot} /> : null}
-        </ScalePress>
+        {/* A control floating on the header colour: glass, with white icon and an orange unread dot. */}
+        <IconButton icon="bell" label={unread ? `Updates, ${unread} unread` : "Updates"} appearance="dark" dot={!!unread} onPress={onBell} />
         {/* The business logo (shovelers) or the home's photo (customers), big enough to recognise. */}
         <ScalePress haptic="light" accessibilityLabel={pictureLabel} onPress={onProfile} style={styles.picture}>
           {avatar ? <Image source={{ uri: avatar }} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} /> : <Avatar name={name} size={68} />}
@@ -339,29 +338,14 @@ export function ActivePostCard({ post, onChanged }: { post: MyPost; onChanged?: 
 
 export type InfoItem = { key: string; icon: SymbolName; label: string; value: string; onPress?: () => void; iconColor?: string };
 
-/** A grouped list of rows, like a settings list: icon, label, value on the right, chevron. */
+/** A grouped list of rows, like a settings list: icon tile, label, value on the right, chevron. */
 export function InfoList({ items }: { items: InfoItem[] }) {
   return (
-    <Surface style={{ padding: 0, gap: 0, borderRadius: 24, overflow: "hidden" }}>
+    <ListGroup>
       {items.map((it, i) => (
-        <Pressable
-          key={it.key}
-          accessibilityRole={it.onPress ? "button" : undefined}
-          accessibilityLabel={`${it.label}: ${it.value}`}
-          disabled={!it.onPress}
-          onPress={() => {
-            void Haptics.selectionAsync();
-            it.onPress?.();
-          }}
-          style={({ pressed }) => [styles.infoRow, i > 0 && styles.infoDivider, pressed && { backgroundColor: ds.bgAlt }]}
-        >
-          <Icon name={it.icon} size={19} color={it.iconColor || ds.ink3} />
-          <Text style={styles.infoLabel}>{it.label}</Text>
-          <Text style={styles.infoValue}>{it.value}</Text>
-          {it.onPress ? <Icon name="chevron.right" size={13} color={ds.ink3} weight="bold" /> : null}
-        </Pressable>
+        <ListRow key={it.key} icon={it.icon} iconTint={it.iconColor} title={it.label} value={it.value} onPress={it.onPress} last={i === items.length - 1} />
       ))}
-    </Surface>
+    </ListGroup>
   );
 }
 
@@ -452,10 +436,8 @@ const styles = StyleSheet.create({
   topBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: tap },
   brandRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   wordmark: { fontFamily: family.heading, fontSize: 17, letterSpacing: 3, color: "#fff" },
-  topActions: { flexDirection: "row", alignItems: "center", gap: 2 },
-  topButton: { width: tap, height: tap, alignItems: "center", justifyContent: "center" },
-  picture: { width: 68, height: 68, borderRadius: 22, overflow: "hidden", marginLeft: 8, backgroundColor: "rgba(255,255,255,0.18)", alignItems: "center", justifyContent: "center" },
-  unreadDot: { position: "absolute", top: 10, right: 11, width: 9, height: 9, borderRadius: 5, backgroundColor: ds.sun, borderWidth: 1.5, borderColor: brand.royal },
+  topActions: { flexDirection: "row", alignItems: "center", gap: gap.x2 },
+  picture: { width: 68, height: 68, borderRadius: radius.lg, borderCurve: "continuous", overflow: "hidden", marginLeft: 4, backgroundColor: "rgba(255,255,255,0.18)", alignItems: "center", justifyContent: "center" },
   title: { fontFamily: family.heading, fontSize: 34, lineHeight: 40, letterSpacing: -1, color: "#fff" },
   statusLine: { flexDirection: "row", alignItems: "center", gap: 8 },
   statusDot: { width: 9, height: 9, borderRadius: 5 },
@@ -465,7 +447,7 @@ const styles = StyleSheet.create({
   controlCircle: { width: 58, height: 58, borderRadius: 29, backgroundColor: ds.card, borderWidth: 1, borderColor: ds.border, alignItems: "center", justifyContent: "center", ...ds.cardShadow },
   controlCircleOn: { backgroundColor: ds.accent, borderColor: ds.accent, ...ds.accentShadow },
   controlLabel: { fontFamily: family.bodySemi, fontSize: 14, lineHeight: 18, color: ds.ink2, textAlign: "center" },
-  card: { padding: gap.x4, gap: gap.x3, borderRadius: 24 },
+  card: { padding: gap.x4, gap: gap.x3, borderRadius: radius.xl },
   cardHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: gap.x2 },
   stepText: { flexShrink: 1, fontFamily: family.bodyBold, fontSize: 14, lineHeight: 18, letterSpacing: 0.2 },
   nameRow: { flexDirection: "row", alignItems: "baseline", gap: gap.x3 },
@@ -477,11 +459,7 @@ const styles = StyleSheet.create({
   successIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: ds.mint, alignItems: "center", justifyContent: "center" },
   successTitle: { fontFamily: family.heading, fontSize: 19, lineHeight: 24, color: ds.mint },
   successBody: { fontFamily: family.body, fontSize: 15, lineHeight: 20, color: ds.ink2 },
-  iconButton: { width: 56, minHeight: 56, borderRadius: ds.radius, backgroundColor: ds.card, borderWidth: 1, borderColor: ds.border, alignItems: "center", justifyContent: "center" },
+  iconButton: { width: 56, minHeight: 56, borderRadius: radius.md, borderCurve: "continuous", backgroundColor: ds.card, borderWidth: 1, borderColor: ds.border, alignItems: "center", justifyContent: "center" },
   textButton: { minHeight: tap, alignItems: "center", justifyContent: "center", marginTop: -gap.x2 },
   textButtonLabel: { fontFamily: family.bodySemi, fontSize: 16, color: ds.ink3 },
-  infoRow: { flexDirection: "row", alignItems: "center", gap: gap.x3, paddingHorizontal: gap.x4, minHeight: 50 },
-  infoDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: ds.border },
-  infoLabel: { flex: 1, fontFamily: family.bodySemi, fontSize: 16, lineHeight: 21, color: ds.ink },
-  infoValue: { fontFamily: family.body, fontSize: 16, lineHeight: 21, color: ds.ink3, fontVariant: ["tabular-nums"] },
 });

@@ -101,6 +101,8 @@ export type ColorRoles = {
   highlight: string;
   highlightSoft: string;
   highlightText: string;
+  /** Count badges (unread) with white text: 5.2:1. */
+  badge: string;
   success: string;
   successSoft: string;
   warning: string;
@@ -139,6 +141,7 @@ export const lightColors: ColorRoles = {
   highlight: palette.beak400,
   highlightSoft: palette.beak50,
   highlightText: palette.beak700,
+  badge: "#c2410c",
   success: palette.green700,
   successSoft: palette.green50,
   warning: palette.gold700,
@@ -179,6 +182,7 @@ export const darkColors: ColorRoles = {
   highlight: palette.beak400,
   highlightSoft: "#3a2212",
   highlightText: "#ffa36b",
+  badge: "#c2410c",
   success: "#4ccf8f",
   successSoft: "#0f2b20",
   warning: "#f2a33a",
