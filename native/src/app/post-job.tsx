@@ -15,6 +15,7 @@ import { carsForSize, fitLayout } from "~/components/onboarding/Driveway";
 import { HomeMap } from "~/components/onboarding/MapInputs";
 import { YardPicker } from "~/components/onboarding/YardPicker";
 import { Button, Chip, Icon, Notice } from "~/components/ui";
+import { BottomBar, elevation, radius as dsRadius, SheetHeader, Txt, typeScale } from "~/design";
 import { useAuth } from "~/context/auth";
 import { api, API_URL, requestId } from "~/lib/api";
 import { money } from "~/lib/format";
@@ -153,14 +154,9 @@ export default function PostJob() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <View style={styles.titleRow}>
-        <Pressable accessibilityRole="button" hitSlop={10} onPress={() => router.back()} style={styles.cancel}>
-          <Text style={{ color: colors.accent, fontSize: 17 }}>Cancel</Text>
-        </Pressable>
-        <Text accessibilityRole="header" style={[type.headline, { fontSize: 17 }]}>Post a job</Text>
-      </View>
+      <SheetHeader title="Post a job" onCancel={() => router.back()} />
 
-      <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.lg, paddingBottom: 140 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.xl, paddingBottom: insets.bottom + 170 }}>
         {/* Their properties along the top; the map below shows the one chosen. */}
         {profile?.role === "client" ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -212,9 +208,9 @@ export default function PostJob() {
             <>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                 {DAYS.map((d, i) => (
-                  <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: day === i }} accessibilityLabel={i === 0 ? "Today" : d.toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" })} onPress={() => { setDay(i); setHour(null); }} style={[styles.day, day === i && { backgroundColor: colors.ink }]}>
-                    <Text style={{ fontSize: 13, color: day === i ? "#fff" : colors.muted, fontWeight: "600" }}>{i === 0 ? "Today" : d.toLocaleDateString("en-CA", { weekday: "short" })}</Text>
-                    <Text style={{ fontSize: 18, fontWeight: "800", color: day === i ? "#fff" : colors.ink }}>{d.getDate()}</Text>
+                  <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: day === i }} accessibilityLabel={i === 0 ? "Today" : d.toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" })} onPress={() => { setDay(i); setHour(null); }} style={[styles.day, day === i && { backgroundColor: colors.accent, borderColor: colors.accent }]}>
+                    <Text style={[typeScale.footnote, { color: day === i ? "#fff" : colors.muted }]}>{i === 0 ? "Today" : d.toLocaleDateString("en-CA", { weekday: "short" })}</Text>
+                    <Text style={[typeScale.title3, { color: day === i ? "#fff" : colors.ink }]}>{d.getDate()}</Text>
                   </Pressable>
                 ))}
               </ScrollView>
@@ -234,7 +230,7 @@ export default function PostJob() {
           <View style={[styles.row, { justifyContent: "space-between" }]}>
             <StepButton icon="minus" label="Lower price by 5 dollars" disabled={price <= OFFER_MIN} onPress={() => step(-5)} />
             <View accessible accessibilityRole="adjustable" accessibilityLabel={`Your price, ${money(price)}`} accessibilityActions={[{ name: "increment" }, { name: "decrement" }]} onAccessibilityAction={(e) => step(e.nativeEvent.actionName === "increment" ? 5 : -5)} style={{ alignItems: "center" }}>
-              <Text style={{ fontSize: 38, fontWeight: "800", color: colors.ink, fontVariant: ["tabular-nums"] }}>{money(price)}</Text>
+              <Text style={[typeScale.metric, { fontSize: 38, lineHeight: 44, color: colors.ink }]}>{money(price)}</Text>
               {suggested ? <Text style={type.caption}>Nearby price about {money(suggested)}</Text> : null}
             </View>
             <StepButton icon="plus" label="Raise price by 5 dollars" disabled={price >= OFFER_MAX} onPress={() => step(5)} />
@@ -252,20 +248,18 @@ export default function PostJob() {
         </Section>
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + space.sm }]}>
+      {/* The main action floats on a glass dock above the form. */}
+      <BottomBar bottomInset={insets.bottom}>
         <Notice text={error} />
         <Button title={`Post job · ${money(total)}`} icon="megaphone.fill" loading={busy} onPress={submit} />
-        <Text style={[type.caption, { textAlign: "center" }]}>Nearby shovelers get notified. Nothing is charged until one accepts.</Text>
-      </View>
+        <Txt variant="footnote" color="textSecondary" style={{ textAlign: "center" }}>Nearby shovelers get notified. Nothing is charged until one accepts.</Txt>
+      </BottomBar>
 
       {/* Change the address: the same map as onboarding (search, locate me, or move the pin). */}
       <Modal visible={moving} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setMoving(false)}>
         <View style={{ flex: 1, backgroundColor: colors.bg, paddingHorizontal: 24, paddingBottom: insets.bottom + space.md, gap: space.md }}>
-          <View style={styles.titleRow}>
-            <Pressable accessibilityRole="button" hitSlop={10} onPress={() => setMoving(false)} style={[styles.cancel, { left: 0 }]}>
-              <Text style={{ color: colors.accent, fontSize: 17 }}>Cancel</Text>
-            </Pressable>
-            <Text accessibilityRole="header" style={[type.headline, { fontSize: 17 }]}>Where’s the job?</Text>
+          <View style={{ marginHorizontal: -24 }}>
+            <SheetHeader title="Where’s the job?" onCancel={() => setMoving(false)} />
           </View>
           <View style={{ flex: 1 }}>
             <HomeMap value={draft} onChange={setDraft} />
@@ -277,11 +271,15 @@ export default function PostJob() {
       {/* The onboarding picture of their home: tap the driveway, walkway, sidewalk or patio. */}
       <Modal visible={picking} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setPicking(false)}>
         <View style={{ flex: 1, backgroundColor: colors.bg, paddingHorizontal: 24, paddingBottom: insets.bottom + space.md, gap: space.md }}>
-          <View style={styles.titleRow}>
-            <Text accessibilityRole="header" style={[type.headline, { fontSize: 17 }]}>What needs clearing?</Text>
-            <Pressable accessibilityRole="button" hitSlop={10} onPress={() => setPicking(false)} style={[styles.cancel, { left: undefined, right: 0 }]}>
-              <Text style={{ color: colors.accent, fontSize: 17, fontWeight: "600" }}>Done</Text>
-            </Pressable>
+          <View style={{ marginHorizontal: -24 }}>
+            <SheetHeader
+              title="What needs clearing?"
+              trailing={
+                <Pressable accessibilityRole="button" hitSlop={10} onPress={() => setPicking(false)} style={styles.done}>
+                  <Txt variant="headline" color="accentText">Done</Txt>
+                </Pressable>
+              }
+            />
           </View>
           <Text style={[type.callout, { color: colors.muted, textAlign: "center" }]}>Tap the parts of your home to clear.</Text>
           <YardPicker value={services} onChange={setServices} cars={cars} layout={layout} />
@@ -297,7 +295,7 @@ const hourName = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString("en-C
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View style={{ gap: space.sm }}>
-      <Text accessibilityRole="header" style={type.overline}>{title}</Text>
+      <Txt accessibilityRole="header" variant="overline" color="textSecondary" style={{ paddingHorizontal: space.xs }}>{title}</Txt>
       {children}
     </View>
   );
@@ -312,7 +310,7 @@ function Segment({ options, value, onChange }: { options: [string, string, Symbo
         return (
           <Pressable key={key} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={label} onPress={() => { void Haptics.selectionAsync(); onChange(key); }} style={[styles.segmentItem, on && { backgroundColor: colors.surface, borderColor: colors.accent }]}>
             <Icon name={icon} size={16} color={on ? colors.accent : colors.muted} />
-            <Text style={{ fontSize: 16, fontWeight: "700", color: on ? colors.ink : colors.muted }}>{label}</Text>
+            <Text style={[typeScale.headline, { color: on ? colors.ink : colors.muted }]}>{label}</Text>
           </Pressable>
         );
       })}
@@ -329,16 +327,15 @@ function StepButton({ icon, label, disabled, onPress }: { icon: SymbolName; labe
 }
 
 const styles = StyleSheet.create({
-  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", minHeight: 52, paddingTop: space.sm },
-  cancel: { position: "absolute", left: space.lg, top: space.sm, bottom: 0, justifyContent: "center" },
-  mapCard: { borderRadius: radius.lg, overflow: "hidden", borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
+  done: { minHeight: 44, justifyContent: "center" },
+  mapCard: { borderRadius: dsRadius.lg, borderCurve: "continuous", overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.surface, ...elevation.level1 },
   mapBox: { height: 170, backgroundColor: colors.surfaceAlt },
   addressRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: space.md, height: 50, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  row: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-  bubble: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accentSoft, alignItems: "center", justifyContent: "center" },
+  row: { flexDirection: "row", alignItems: "center", gap: space.md, padding: space.md, borderRadius: dsRadius.lg, borderCurve: "continuous", backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, ...elevation.level1 },
+  bubble: { width: 36, height: 36, borderRadius: dsRadius.sm, borderCurve: "continuous", backgroundColor: colors.accentSoft, alignItems: "center", justifyContent: "center" },
   segment: { flexDirection: "row", gap: 6, padding: 4, borderRadius: radius.md + 4, backgroundColor: colors.surfaceAlt },
-  segmentItem: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 46, borderRadius: radius.md, borderWidth: 1.5, borderColor: "transparent" },
-  day: { minWidth: 54, paddingVertical: 6, borderRadius: radius.md, alignItems: "center", backgroundColor: colors.surfaceAlt },
-  notes: { minHeight: 72, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, fontSize: 16, color: colors.ink, textAlignVertical: "top" },
-  footer: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: space.lg, paddingTop: space.md, backgroundColor: colors.surface, borderTopWidth: 0.5, borderTopColor: colors.border, gap: space.sm },
+  segmentItem: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 46, borderRadius: radius.md, borderCurve: "continuous", borderWidth: 1.5, borderColor: "transparent" },
+  day: { minWidth: 56, minHeight: 56, paddingVertical: 6, borderRadius: radius.md, borderCurve: "continuous", alignItems: "center", justifyContent: "center", backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong },
+  // A text box: its outline is the 3:1 control border, like every Field.
+  notes: { minHeight: 72, padding: space.md, borderRadius: dsRadius.md, borderCurve: "continuous", backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.borderStrong, ...typeScale.callout, color: colors.ink, textAlignVertical: "top" },
 });

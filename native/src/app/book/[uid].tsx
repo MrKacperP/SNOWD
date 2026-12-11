@@ -3,12 +3,13 @@ import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { doc, getDoc } from "firebase/firestore";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { calculateServicePrice } from "@/lib/marketplacePricing";
 import { formatServiceAddress, profileLocation, type ServiceLocation } from "@/lib/serviceLocations";
 import { SERVICE_LABELS, SHOVELING_SERVICES, type ClientProfile, type OperatorProfile, type ServiceType } from "@/lib/types";
 import { Avatar, Button, Chip, Icon, Loading, Notice } from "~/components/ui";
+import { BottomBar, fontFamily, radius, SheetHeader, Surface, Txt, typeScale, useTheme } from "~/design";
 import type { SymbolViewProps } from "expo-symbols";
 import { useAuth } from "~/context/auth";
 import { api, requestId, API_URL } from "~/lib/api";
@@ -16,7 +17,7 @@ import { db } from "~/lib/firebase";
 import { money } from "~/lib/format";
 import { quoteFor } from "~/lib/operators";
 import { useProperties } from "~/lib/properties";
-import { colors, radius, space, type } from "~/lib/theme";
+import { colors, space, type } from "~/lib/theme";
 
 type SymbolName = SymbolViewProps["name"];
 
@@ -42,6 +43,7 @@ export default function Book() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { profile } = useAuth();
+  const { color } = useTheme();
   const { quote: currentQuote, pricingReady, pricingError, refreshPricing } = useMarketplacePolicy(API_URL);
   const [operator, setOperator] = useState<OperatorProfile | null>(null);
   const [services, setServices] = useState<ServiceType[]>((profile?.propertyDetails?.serviceTypes as ServiceType[]) || ["driveway"]);
@@ -132,21 +134,16 @@ export default function Book() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       {/* The sheet's title row, with a plain way out. */}
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", minHeight: 52, paddingHorizontal: space.lg, paddingTop: space.sm }}>
-        <Pressable accessibilityRole="button" hitSlop={10} onPress={() => router.back()} style={{ position: "absolute", left: space.lg, top: space.sm, bottom: 0, justifyContent: "center" }}>
-          <Text style={{ color: colors.accent, fontSize: 17 }}>Cancel</Text>
-        </Pressable>
-        <Text accessibilityRole="header" style={[type.headline, { fontSize: 17 }]}>Request service</Text>
-      </View>
-      <ScrollView contentInsetAdjustmentBehavior="never" alwaysBounceVertical={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.md + 2, paddingBottom: 120 }}>
+      <SheetHeader title="Request service" onCancel={() => router.back()} />
+      <ScrollView contentInsetAdjustmentBehavior="never" alwaysBounceVertical={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.xl, paddingBottom: insets.bottom + 132 }}>
         {/* Who you're asking, in a card so it never blends into the nav bar. */}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.sm + 2, paddingHorizontal: space.md, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
-          <Avatar uri={operator.logoUrl || operator.avatar} name={name} size={42} />
+        <Surface elevation="level0" style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md }}>
+          <Avatar uri={operator.logoUrl || operator.avatar} name={name} size={44} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={type.caption}>You’re requesting</Text>
-            <Text style={[type.headline, { fontSize: 18, fontWeight: "700" }]} numberOfLines={1}>{name}</Text>
+            <Txt variant="footnote" color="textSecondary">You’re requesting</Txt>
+            <Txt variant="title3" numberOfLines={1}>{name}</Txt>
           </View>
-        </View>
+        </Surface>
 
         <Part title="Where">
           {properties.length ? (
@@ -188,10 +185,10 @@ export default function Book() {
                     accessibilityState={{ selected: day === i }}
                     accessibilityLabel={i === 0 ? "Today" : d.toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" })}
                     onPress={() => { setDay(i); setHour(null); }}
-                    style={{ minWidth: 54, paddingVertical: 6, borderRadius: radius.md, alignItems: "center", backgroundColor: day === i ? colors.ink : colors.surfaceAlt }}
+                    style={{ minWidth: 56, minHeight: 56, paddingVertical: 6, borderRadius: radius.md, borderCurve: "continuous", alignItems: "center", justifyContent: "center", backgroundColor: day === i ? color.accent : color.surface, borderWidth: 1, borderColor: day === i ? color.accent : color.borderStrong }}
                   >
-                    <Text style={{ fontSize: 13, color: day === i ? "#fff" : colors.muted, fontWeight: "600" }}>{i === 0 ? "Today" : d.toLocaleDateString("en-CA", { weekday: "short" })}</Text>
-                    <Text style={{ fontSize: 18, fontWeight: "800", color: day === i ? "#fff" : colors.ink }}>{d.getDate()}</Text>
+                    <Text style={[typeScale.footnote, { color: day === i ? color.textOnAccent : color.textSecondary }]}>{i === 0 ? "Today" : d.toLocaleDateString("en-CA", { weekday: "short" })}</Text>
+                    <Text style={[typeScale.title3, { color: day === i ? color.textOnAccent : color.text }]}>{d.getDate()}</Text>
                   </Pressable>
                 ))}
               </Strip>
@@ -227,28 +224,29 @@ export default function Book() {
         </Part>
 
         {/* One place that adds it all up, so the price only appears where it's explained. */}
-        <View accessible accessibilityLabel={`Price. ${(itemised ? lines : [{ label: services.map((s) => SERVICE_LABELS[s]).join(" and "), price: quote.base }]).map((l) => `${l.label} ${money(l.price)}`).join(", ")}${fee > 0 ? `, card and booking fee ${money(fee)}` : ""}. Total ${money(total)}, ${method === "cash" ? "cash" : "card"}.`} style={{ borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, paddingHorizontal: space.lg, paddingVertical: space.md, gap: 6 }}>
-          <Text style={type.overline}>Price</Text>
+        <View accessible accessibilityLabel={`Price. ${(itemised ? lines : [{ label: services.map((s) => SERVICE_LABELS[s]).join(" and "), price: quote.base }]).map((l) => `${l.label} ${money(l.price)}`).join(", ")}${fee > 0 ? `, card and booking fee ${money(fee)}` : ""}. Total ${money(total)}, ${method === "cash" ? "cash" : "card"}.`} style={[styles.receipt, { backgroundColor: color.surface, borderColor: color.border }]}>
+          <Txt variant="overline" color="textSecondary">Price</Txt>
           {itemised ? lines.map((l) => <Line key={l.label} label={l.label} value={money(l.price)} />) : (
             <Line label={services.map((s) => SERVICE_LABELS[s]).join(" + ") || "Nothing chosen"} value={money(quote.base)} />
           )}
           {fee > 0 ? <Line label="Card & booking fee" value={money(fee)} /> : null}
-          <View style={{ height: 1, backgroundColor: colors.border, marginVertical: 4 }} />
+          <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: color.separator, marginVertical: 4 }} />
           <View style={{ flexDirection: "row", alignItems: "baseline" }}>
-            <Text style={[type.headline, { flex: 1 }]}>Total{method === "cash" ? " · cash" : " · card"}</Text>
-            <Text style={[type.title, { fontVariant: ["tabular-nums"] }]}>{money(total)}</Text>
+            <Txt variant="headline" style={{ flex: 1 }}>Total{method === "cash" ? " · cash" : " · card"}</Txt>
+            <Txt variant="metricSmall">{money(total)}</Txt>
           </View>
-          <Text style={type.caption}>
+          <Txt variant="footnote" color="textSecondary">
             {method === "cash" ? "" : "Charged only after the work is done. "}Free to cancel before they head out.
-          </Text>
+          </Txt>
         </View>
       </ScrollView>
 
-      {/* Problems show right above the button that caused them, never off-screen. */}
-      <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: insets.bottom + space.sm, backgroundColor: colors.surface, borderTopWidth: 0.5, borderTopColor: colors.border, gap: space.sm }}>
+      {/* The main action floats on a glass dock above the form. Problems show right above the button
+          that caused them, never off-screen. */}
+      <BottomBar bottomInset={insets.bottom}>
         <Notice text={error} />
         <Button title={`Send request · ${money(total)}`} icon="paperplane.fill" loading={busy} onPress={submit} />
-      </View>
+      </BottomBar>
     </View>
   );
 }
@@ -259,7 +257,7 @@ const hourName = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString("en-C
 /** A round icon that leads a line of plain information (not a choice). */
 function Bubble({ icon }: { icon: SymbolName }) {
   return (
-    <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accentSoft, alignItems: "center", justifyContent: "center" }}>
+    <View style={{ width: 36, height: 36, borderRadius: radius.sm, borderCurve: "continuous", backgroundColor: colors.accentSoft, alignItems: "center", justifyContent: "center" }}>
       <Icon name={icon} size={17} color={colors.accent} />
     </View>
   );
@@ -268,8 +266,8 @@ function Bubble({ icon }: { icon: SymbolName }) {
 function Line({ label, value }: { label: string; value: string }) {
   return (
     <View style={{ flexDirection: "row", gap: space.md }}>
-      <Text style={[type.callout, { flex: 1 }]} numberOfLines={1}>{label}</Text>
-      <Text style={{ fontSize: 16, fontWeight: "600", color: colors.ink, fontVariant: ["tabular-nums"] }} numberOfLines={1}>{value}</Text>
+      <Txt variant="callout" color="textSecondary" style={{ flex: 1 }} numberOfLines={1}>{label}</Txt>
+      <Txt variant="callout" style={{ fontFamily: fontFamily.semibold, fontVariant: ["tabular-nums"] }} numberOfLines={1}>{value}</Txt>
     </View>
   );
 }
@@ -277,9 +275,9 @@ function Line({ label, value }: { label: string; value: string }) {
 function Part({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
     <View style={{ gap: space.sm }}>
-      <View style={{ flexDirection: "row", alignItems: "baseline", gap: space.sm }}>
-        <Text accessibilityRole="header" style={type.overline}>{title}</Text>
-        {hint ? <Text style={[type.caption, { fontSize: 13 }]}>{hint}</Text> : null}
+      <View style={{ flexDirection: "row", alignItems: "baseline", gap: space.sm, paddingHorizontal: space.xs }}>
+        <Txt accessibilityRole="header" variant="overline" color="textSecondary">{title}</Txt>
+        {hint ? <Txt variant="footnote" color="textTertiary">{hint}</Txt> : null}
       </View>
       {children}
     </View>
@@ -303,13 +301,17 @@ function Tile({ icon, title, body, selected, onPress }: { icon: SymbolName; titl
       accessibilityLabel={[title, body].filter(Boolean).join(", ")}
       accessibilityState={{ selected }}
       onPress={() => { void Haptics.selectionAsync(); onPress(); }}
-      style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minHeight: 56, paddingHorizontal: space.md, paddingVertical: 10, borderRadius: radius.md, borderWidth: 2, borderColor: selected ? colors.accent : colors.border, backgroundColor: selected ? colors.accentSoft : colors.surface, opacity: pressed ? 0.8 : 1 })}
+      style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minHeight: 60, paddingHorizontal: space.md, paddingVertical: 10, borderRadius: radius.md, borderCurve: "continuous", borderWidth: selected ? 2 : 1, borderColor: selected ? colors.accent : colors.borderStrong, backgroundColor: selected ? colors.accentSoft : colors.surface, opacity: pressed ? 0.8 : 1 })}
     >
-      <Icon name={icon} size={18} color={selected ? colors.accent : colors.muted} />
+      <Icon name={selected ? "checkmark.circle.fill" : icon} size={20} color={selected ? colors.accent : colors.muted} />
       <View style={{ flex: 1 }}>
-        <Text style={type.headline} numberOfLines={1}>{title}</Text>
-        {body ? <Text style={[type.caption, { fontVariant: ["tabular-nums"], color: selected ? colors.accentDark : colors.muted }]} numberOfLines={1}>{body}</Text> : null}
+        <Txt variant="headline" numberOfLines={1}>{title}</Txt>
+        {body ? <Txt variant="footnote" style={{ fontVariant: ["tabular-nums"], color: selected ? colors.accentDark : colors.muted }} numberOfLines={1}>{body}</Txt> : null}
       </View>
     </Pressable>
   );
 }
+
+const styles = StyleSheet.create({
+  receipt: { borderRadius: radius.lg, borderCurve: "continuous", borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: space.lg, paddingVertical: space.md, gap: 6 },
+});
