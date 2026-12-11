@@ -9,7 +9,7 @@ import { applePayAvailable } from "~/lib/orders";
 import { canAcceptPlatformPayments } from "@/lib/operatorDiscovery";
 import type { Job, OperatorProfile, Transaction } from "@/lib/types";
 import { dateMillis } from "@/lib/workOrders";
-import { Badge, Button, Card, Chip, Empty, Icon, Notice, Screen, SectionTitle, type Tone } from "~/components/ui";
+import { Badge, Button, Card, Chip, Empty, Group, Icon, Notice, Row, Screen, SectionTitle, type Tone } from "~/components/ui";
 import { EarningsChart } from "~/components/EarningsChart";
 import { useAuth } from "~/context/auth";
 import { db } from "~/lib/firebase";
@@ -92,7 +92,7 @@ export default function Transactions() {
             </Card>
 
             <SectionTitle>Activity</SectionTitle>
-            <View style={{ flexDirection: "row", gap: 8 }}>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
               {[7, 30, 90].map((d) => (
                 <Chip key={d} label={`Past ${d} days`} selected={days === d} onPress={() => setDays(d)} />
               ))}
@@ -109,11 +109,9 @@ export default function Transactions() {
                 </Card>
               ))}
             </View>
-            <Card onPress={() => router.push("/jobs")} style={{ flexDirection: "row", alignItems: "center" }}>
-              <Text style={[type.body, { flex: 1 }]}>Active work orders</Text>
-              <Text style={[type.title, { fontVariant: ["tabular-nums"] }]}>{summary.active}</Text>
-              <Icon name="chevron.right" size={13} color={colors.faint} />
-            </Card>
+            <Group>
+              <Row icon="list.clipboard.fill" label="Active work orders" value={String(summary.active)} onPress={() => router.push("/jobs")} last />
+            </Group>
             {cashOnly ? <Notice tone="blue" text={`You’re taking cash jobs. Connect Stripe in Payouts to also accept ${applePayAvailable ? "cards and Apple Pay" : "card payments"}.`} /> : null}
           </>
         ) : (
@@ -128,21 +126,24 @@ export default function Transactions() {
         {outstanding.length ? (
           <>
             <SectionTitle>Payments to settle</SectionTitle>
-            {outstanding.map((job) => (
-              <Card key={job.id} onPress={() => router.push(`/job/${job.id}`)} style={{ flexDirection: "row", alignItems: "center" }}>
-                <Icon name={job.paymentMethod === "cash" ? "banknote.fill" : "creditcard.fill"} size={18} color={colors.accent} />
-                <View style={{ flex: 1 }}>
-                  <Text style={type.headline} numberOfLines={1}>{job.address || "Snow removal"}</Text>
-                  <Text style={type.caption}>{job.paymentMethod === "cash" ? (operator ? "Cash · collect on completion" : "Cash · pay the shoveler directly") : "Card payment needed"}</Text>
-                </View>
-                <Text style={type.headline}>{money(jobDisplayPrice(job, operator))}</Text>
-              </Card>
-            ))}
+            <Group>
+              {outstanding.map((job, i) => (
+                <Row
+                  key={job.id}
+                  icon={job.paymentMethod === "cash" ? "banknote.fill" : "creditcard.fill"}
+                  label={job.address || "Snow removal"}
+                  subtitle={job.paymentMethod === "cash" ? (operator ? "Cash · collect on completion" : "Cash · pay the shoveler directly") : "Card payment needed"}
+                  value={money(jobDisplayPrice(job, operator))}
+                  onPress={() => router.push(`/job/${job.id}`)}
+                  last={i === outstanding.length - 1}
+                />
+              ))}
+            </Group>
           </>
         ) : null}
 
         <SectionTitle>Payment history</SectionTitle>
-        <View style={{ flexDirection: "row", gap: 8 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {(["all", "paid", "held", "refunded"] as const).map((value) => (
             <Chip key={value} label={value === "all" ? "All" : STATUS[value][0]} selected={filter === value} onPress={() => setFilter(value)} />
           ))}

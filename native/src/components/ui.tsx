@@ -29,7 +29,7 @@ import { initials } from "~/lib/format";
 import { BrandLoading } from "./brand";
 import { RefreshFlake } from "./RefreshFlake";
 import { colors, radius, shadow, space, type } from "~/lib/theme";
-import { Badge as DSBadge, Button as DSButton, Card as DSCard, Chip as DSChip, EmptyState, Icon as DSIcon, ListRow, SectionHeader, Surface as DSSurface, elevation, radius as dsRadius, textScaleCap, type BadgeTone } from "~/design";
+import { Badge as DSBadge, Button as DSButton, Card as DSCard, Chip as DSChip, EmptyState, Icon as DSIcon, ListRow, Txt, SectionHeader, Surface as DSSurface, elevation, radius as dsRadius, textScaleCap, type BadgeTone } from "~/design";
 
 type SymbolName = SymbolViewProps["name"];
 
@@ -336,8 +336,8 @@ export function Empty({ icon, title, body, action }: { icon: SymbolName; title: 
 }
 
 /** A settings-style row; drawn by the design system's ListRow. A danger/accent `tint` colours the whole row. */
-export function Row({ icon, label, value, onPress, tint, last }: { icon: SymbolName; label: string; value?: string; onPress?: () => void; tint?: string; last?: boolean }) {
-  return <ListRow icon={icon} title={label} value={value} onPress={onPress} last={last} destructive={tint === colors.danger} accent={tint === colors.accent} iconTint={tint && tint !== colors.danger && tint !== colors.accent ? tint : undefined} />;
+export function Row({ icon, label, subtitle, value, onPress, tint, last }: { icon: SymbolName; label: string; subtitle?: string; value?: string; onPress?: () => void; tint?: string; last?: boolean }) {
+  return <ListRow icon={icon} title={label} subtitle={subtitle} value={value} onPress={onPress} last={last} destructive={tint === colors.danger} accent={tint === colors.accent} iconTint={tint && tint !== colors.danger && tint !== colors.accent ? tint : undefined} />;
 }
 
 const NOTICE_ICONS: Record<Tone, SymbolName> = {
@@ -458,14 +458,15 @@ export function Group({ children }: { children: ReactNode }) {
 }
 
 /** A labelled switch with a sentence of explanation underneath. */
+/** A plain settings row with a switch, for use inside a Group. Same type and separators as ListRow. */
 export function ToggleRow({ title, body, value, onValueChange, disabled, last }: { title: string; body?: string; value: boolean; onValueChange: (value: boolean) => void; disabled?: boolean; last?: boolean }) {
   return (
-    <View style={[styles.row, { alignItems: "flex-start", paddingVertical: 14 }, !last && styles.rowBorder]}>
-      <View style={{ flex: 1, gap: 3 }}>
-        <Text style={type.headline}>{title}</Text>
-        {body ? <Text style={type.caption}>{body}</Text> : null}
+    <View style={[styles.toggleRow, !last && styles.rowBorder]}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Txt variant="body">{title}</Txt>
+        {body ? <Txt variant="footnote" color="textSecondary">{body}</Txt> : null}
       </View>
-      <Switch accessibilityLabel={title} value={value} disabled={disabled} onValueChange={onValueChange} trackColor={{ true: colors.accent }} />
+      <Switch accessibilityLabel={title} accessibilityHint={body} value={value} disabled={disabled} onValueChange={onValueChange} trackColor={{ true: colors.accent }} />
     </View>
   );
 }
@@ -544,6 +545,7 @@ export function SaveBar({ dirty, saving, onSave, title = "Save changes", bottomI
 }
 
 const styles = StyleSheet.create({
+  toggleRow: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 52, paddingHorizontal: space.lg, paddingVertical: 11 },
   // Same face as the design system's Surface (level1).
   card: { backgroundColor: colors.surface, borderRadius: dsRadius.lg, borderCurve: "continuous", padding: space.lg, gap: space.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, ...elevation.level1 },
   pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },

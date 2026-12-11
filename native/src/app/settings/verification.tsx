@@ -37,7 +37,8 @@ export default function VerificationSettings() {
       <Stack.Screen options={{ title: "Verification" }} />
       <Screen>
         {operator ? (
-          <Card style={{ backgroundColor: isPublic ? colors.mintSoft : colors.sunSoft, borderColor: isPublic ? "#bfe3d5" : colors.sunBorder, flexDirection: "row", alignItems: "center" }}>
+          // Plain white card, like the rest of Settings: the shield icon and its colour carry the status.
+          <Card style={{ flexDirection: "row", alignItems: "center" }}>
             <Icon name={isPublic ? "checkmark.shield.fill" : "shield.lefthalf.filled"} size={26} color={isPublic ? colors.mint : colors.sunText} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={type.headline}>{isPublic ? "Your account is public" : "Not public yet"}</Text>
@@ -68,7 +69,7 @@ export default function VerificationSettings() {
 
         {/* Student shovelers: a transcript earns the Student badge customers see on Find and profiles. */}
         {operator ? (
-        <Card style={{ backgroundColor: transcript ? colors.mintSoft : colors.accentSoft, borderColor: transcript ? "#bfe3d5" : "#d6defe" }}>
+        <Card>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
             <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: transcript ? colors.mint : colors.accent, alignItems: "center", justifyContent: "center" }}>
               <Icon name="graduationcap.fill" size={22} color="#fff" />
