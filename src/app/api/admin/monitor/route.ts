@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Timestamp } from 'firebase-admin/firestore';
 import type { UserRecord } from 'firebase-admin/auth';
 import { requireAdministrator } from '@/lib/admin/server';
-import { getAdminAuth } from '@/lib/firebaseAdmin';
+import { getAdminAuth, getAdminStorage } from '@/lib/firebaseAdmin';
+import { verificationDocumentPath } from '@/lib/verificationDocuments';
 import { OrderError, orderFailure } from '@/lib/workOrderServer';
 import { involvesTestAccount, isTestAccountEmail } from '@/lib/admin/testAccounts';
 
@@ -154,18 +155,25 @@ export async function GET(request: NextRequest) {
         users.where('verificationStatus', '==', 'pending').limit(100).get(),
         users.where('verificationStatus', 'in', ['approved', 'rejected']).limit(100).get(),
       ]);
-      const shape = (d: FirebaseFirestore.QueryDocumentSnapshot) => {
+      // IDs are private Storage paths; staff get a 30-minute signed link instead of a lasting URL.
+      const bucket = getAdminStorage().bucket();
+      const idLink = async (d: FirebaseFirestore.QueryDocumentSnapshot) => {
+        const path = verificationDocumentPath(d.id, 'id', d.data());
+        if (!path) return null;
+        return bucket.file(path).getSignedUrl({ version: 'v4', action: 'read', expires: Date.now() + 30 * 60_000 }).then(([url]) => url).catch(() => null);
+      };
+      const shape = async (d: FirebaseFirestore.QueryDocumentSnapshot) => {
         const u = d.data();
         return {
           id: d.id, name: u.displayName || u.email || 'Unnamed account', email: u.email || null, phone: u.phone || null, role: u.role || null,
-          status: u.verificationStatus, idPhotoUrl: u.idPhotoUrl || null, note: u.verificationNote || null, reviewedBy: u.approvedByAdmin || null,
+          status: u.verificationStatus, idPhotoUrl: await idLink(d), note: u.verificationNote || null, reviewedBy: u.approvedByAdmin || null,
           submittedAt: millis(u.idSubmittedAt ?? u.verificationSubmittedAt ?? u.updatedAt), reviewedAt: millis(u.approvedAt ?? u.rejectedAt), createdAt: millis(u.createdAt),
         };
       };
       return NextResponse.json({
         generatedAt: now,
-        pending: pending.docs.map(shape).sort((a, b) => (a.submittedAt || 0) - (b.submittedAt || 0)),
-        reviewed: reviewed.docs.map(shape).sort((a, b) => (b.reviewedAt || 0) - (a.reviewedAt || 0)),
+        pending: (await Promise.all(pending.docs.map(shape))).sort((a, b) => (a.submittedAt || 0) - (b.submittedAt || 0)),
+        reviewed: (await Promise.all(reviewed.docs.map(shape))).sort((a, b) => (b.reviewedAt || 0) - (a.reviewedAt || 0)),
       });
     }
 

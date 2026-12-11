@@ -16,10 +16,11 @@ import {
   updateProfile,
   type User,
 } from "firebase/auth";
-import { doc, onSnapshot, updateDoc } from "firebase/firestore";
+import { doc, onSnapshot } from "firebase/firestore";
 import { createContext, use, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ClientProfile, OperatorProfile, UserProfile } from "@/lib/types";
 import { auth, db } from "~/lib/firebase";
+import { usePublicProfileSync, writePresence } from "~/lib/publicProfiles";
 import { unregisterPush } from "~/lib/push";
 
 /** One shape for every role: shared fields plus whichever client or operator fields are present. */
@@ -69,6 +70,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile>(null);
   const [loading, setLoading] = useState(true);
+  // What others see (publicProfiles) is rebuilt on the server whenever this private profile changes.
+  usePublicProfileSync(user?.uid, profile as Record<string, unknown> | null);
 
   useEffect(() => {
     let stopProfile: (() => void) | undefined;
@@ -154,7 +157,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut: async () => {
         // Tidy-up is best effort. Firestore writes only finish once the server confirms them, so with no
         // signal or an expired session they never did, and sign-out hung on them. Give them two seconds.
-        const tidyUp = Promise.all([unregisterPush(), user ? updateDoc(doc(db, "users", user.uid), { isOnline: false }).catch(() => {}) : null]);
+        const tidyUp = Promise.all([unregisterPush(), user ? writePresence(user.uid, false) : null]);
         await Promise.race([tidyUp, new Promise((resolve) => setTimeout(resolve, 2000))]);
         await firebaseSignOut(auth);
       },

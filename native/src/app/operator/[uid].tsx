@@ -2,7 +2,7 @@ import { useMarketplacePolicy } from "@/lib/useMarketplacePolicy";
 import { API_URL } from "~/lib/api";
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { arrayRemove, arrayUnion, doc, getDoc, updateDoc } from "firebase/firestore";
+import { arrayRemove, arrayUnion, doc, updateDoc } from "firebase/firestore";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,6 +11,7 @@ import { SERVICE_LABELS, type ClientProfile, type OperatorProfile } from "@/lib/
 import { Avatar, Badge, Button, Card, Icon, Loading, Notice } from "~/components/ui";
 import { useAuth } from "~/context/auth";
 import { db } from "~/lib/firebase";
+import { getPublicProfile } from "~/lib/publicProfiles";
 import { useBlocked, useSafety } from "~/lib/safety";import { money } from "~/lib/format";
 import { quoteFor } from "~/lib/operators";
 import { Snowfall } from "~/components/brand";
@@ -29,8 +30,8 @@ export default function OperatorScreen() {
 
   useEffect(() => {
     if (!uid) return;
-    getDoc(doc(db, "users", uid))
-      .then((snap) => setOperator(snap.exists() ? ({ ...snap.data(), uid: snap.id } as OperatorProfile) : null))
+    getPublicProfile(uid)
+      .then((found) => setOperator(found ? { ...found, uid } : null))
       .finally(() => setLoading(false));
   }, [uid]);
 

@@ -62,7 +62,9 @@ export interface VerificationItem {
   type: "ID" | "License" | "Address";
   submissionDate: string;
   status: "Pending" | "Approved" | "Rejected";
+  /** A short-lived link from /api/verification/document (never stored). */
   idPhotoUrl?: string;
+  hasIdDocument?: boolean;
   rejectionReasonCategory?: "document-quality" | "name-mismatch" | "expired-id" | "unsupported-document" | "other";
   rejectionReasonNote?: string;
   reviewedByUid?: string;

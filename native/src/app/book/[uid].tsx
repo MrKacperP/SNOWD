@@ -1,7 +1,6 @@
 import { useMarketplacePolicy } from "@/lib/useMarketplacePolicy";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { doc, getDoc } from "firebase/firestore";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,7 +11,7 @@ import { Avatar, Button, Chip, Icon, Loading, Notice } from "~/components/ui";
 import type { SymbolViewProps } from "expo-symbols";
 import { useAuth } from "~/context/auth";
 import { api, requestId, API_URL } from "~/lib/api";
-import { db } from "~/lib/firebase";
+import { getPublicProfile } from "~/lib/publicProfiles";
 import { money } from "~/lib/format";
 import { quoteFor } from "~/lib/operators";
 import { useProperties } from "~/lib/properties";
@@ -63,9 +62,9 @@ export default function Book() {
 
   useEffect(() => {
     if (!uid) return;
-    void getDoc(doc(db, "users", uid)).then((snap) => {
-      if (!snap.exists()) return;
-      const op = { ...snap.data(), uid: snap.id } as OperatorProfile;
+    void getPublicProfile(uid).then((found) => {
+      if (!found) return;
+      const op = { ...found, uid } as OperatorProfile;
       setOperator(op);
       setServices((list) => fitServices(list, op));
       if (quoteFor(op, profile).card) setMethod("credit");
