@@ -10,7 +10,7 @@ import { formatServiceAddress, profileLocation, type ServiceLocation } from "@/l
 import { SERVICE_LABELS, SHOVELING_SERVICES, type ClientProfile, type OperatorProfile, type ServiceType } from "@/lib/types";
 import { useLargeText } from "~/components/dashboard";
 import { Avatar, Button, Chip, Icon, Loading, Notice } from "~/components/ui";
-import { BottomBar, fontFamily, radius, selectedStyle, SheetHeader, Surface, textScaleCap, Txt, typeScale, useTheme } from "~/design";
+import { BottomBar, ChipStrip, fontFamily, radius, selectedStyle, SheetHeader, Surface, textScaleCap, Txt, typeScale, useTheme } from "~/design";
 import type { SymbolViewProps } from "expo-symbols";
 import { useAuth } from "~/context/auth";
 import { api, requestId, API_URL } from "~/lib/api";
@@ -152,12 +152,12 @@ export default function Book() {
 
         <Part title="Where">
           {properties.length ? (
-            <Strip>
+            <ChipStrip>
               <Chip label="Main house" icon="house.fill" selected={placeId === "home"} onPress={() => setPlaceId("home")} />
               {properties.map((p) => (
                 <Chip key={p.id} label={p.label} selected={placeId === p.id} onPress={() => { setPlaceId(p.id); if (p.serviceTypes?.length) setServices(fitServices(p.serviceTypes, operator)); }} />
               ))}
-            </Strip>
+            </ChipStrip>
           ) : null}
           <View style={{ flexDirection: "row", alignItems: "center", gap: space.md }}>
             <Bubble icon="mappin.and.ellipse" />
@@ -168,11 +168,11 @@ export default function Book() {
         </Part>
 
         <Part title="What to clear" hint={offered.length > 1 ? "Pick one or more" : undefined}>
-          <Strip>
+          <ChipStrip>
             {offered.map(([value, label]) => (
-              <Chip key={value} label={label} icon={services.includes(value) ? "checkmark" : undefined} selected={services.includes(value)} onPress={() => toggle(value)} />
+              <Chip key={value} label={label} selected={services.includes(value)} onPress={() => toggle(value)} />
             ))}
-          </Strip>
+          </ChipStrip>
         </Part>
 
         <Part title="When">
@@ -182,7 +182,7 @@ export default function Book() {
           </View>
           {!asap ? (
             <>
-              <Strip>
+              <ChipStrip>
                 {DAYS.map((d, i) => (
                   <Pressable
                     key={i}
@@ -196,13 +196,13 @@ export default function Book() {
                     <Text style={[typeScale.title3, { color: day === i ? color.accentText : color.text }]}>{d.getDate()}</Text>
                   </Pressable>
                 ))}
-              </Strip>
+              </ChipStrip>
               {hoursForDay.length ? (
-                <Strip>
+                <ChipStrip>
                   {hoursForDay.map((h) => (
                     <Chip key={h} label={hourName(h)} selected={hour === h} onPress={() => setHour(h)} />
                   ))}
-                </Strip>
+                </ChipStrip>
               ) : (
                 <Text style={type.caption}>No times left today. Choose another day.</Text>
               )}
@@ -288,15 +288,6 @@ function Part({ title, hint, children }: { title: string; hint?: string; childre
       </View>
       {children}
     </View>
-  );
-}
-
-/** One row of choices that scrolls sideways instead of wrapping onto more lines. */
-function Strip({ children }: { children: ReactNode }) {
-  return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8 }}>
-      {children}
-    </ScrollView>
   );
 }
 

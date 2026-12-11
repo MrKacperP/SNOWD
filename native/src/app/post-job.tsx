@@ -15,7 +15,7 @@ import { carsForSize, fitLayout } from "~/components/onboarding/Driveway";
 import { HomeMap } from "~/components/onboarding/MapInputs";
 import { YardPicker } from "~/components/onboarding/YardPicker";
 import { Button, Chip, Icon, Notice } from "~/components/ui";
-import { BottomBar, elevation, radius as dsRadius, SheetHeader, textScaleCap, Txt, typeScale } from "~/design";
+import { BottomBar, ChipStrip, elevation, radius as dsRadius, SheetHeader, textScaleCap, Txt, typeScale } from "~/design";
 import { useAuth } from "~/context/auth";
 import { api, API_URL, requestId } from "~/lib/api";
 import { money } from "~/lib/format";
@@ -161,14 +161,14 @@ export default function PostJob() {
       <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.xl, paddingBottom: (dockHeight || insets.bottom + 150) + space.lg }}>
         {/* Their properties along the top; the map below shows the one chosen. */}
         {profile?.role === "client" ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+          <ChipStrip>
             <Chip label="Main house" icon="house.fill" selected={placeId === "home"} onPress={() => setPlaceId("home")} />
             {properties.map((p) => (
               <Chip key={p.id} label={p.label} selected={placeId === p.id} onPress={() => { setPlaceId(p.id); const s = bookable(p.serviceTypes); if (s.length) setServices(s); }} />
             ))}
             {other ? <Chip label="Other address" icon="mappin" selected={placeId === "other"} onPress={() => setPlaceId("other")} /> : null}
             <Chip label="Add property" icon="plus" onPress={() => router.push("/settings/properties")} />
-          </ScrollView>
+          </ChipStrip>
         ) : null}
 
         {/* 1 · Where: the property on a map. Tap it to pick a different address. */}
@@ -208,18 +208,18 @@ export default function PostJob() {
           <Segment options={[["asap", "ASAP", "bolt.fill"], ["later", "Schedule", "calendar"]]} value={asap ? "asap" : "later"} onChange={(v) => setAsap(v === "asap")} />
           {!asap ? (
             <>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+              <ChipStrip>
                 {DAYS.map((d, i) => (
                   <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: day === i }} accessibilityLabel={i === 0 ? "Today" : d.toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" })} onPress={() => { setDay(i); setHour(null); }} style={[styles.day, day === i && { backgroundColor: colors.accentSoft, borderColor: colors.accent }]}>
                     <Text style={[typeScale.footnote, { color: day === i ? colors.accent : colors.muted }]}>{i === 0 ? "Today" : d.toLocaleDateString("en-CA", { weekday: "short" })}</Text>
                     <Text style={[typeScale.title3, { color: day === i ? colors.accent : colors.ink }]}>{d.getDate()}</Text>
                   </Pressable>
                 ))}
-              </ScrollView>
+              </ChipStrip>
               {hoursForDay.length ? (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                <ChipStrip>
                   {hoursForDay.map((h) => <Chip key={h} label={hourName(h)} selected={hour === h} onPress={() => setHour(h)} />)}
-                </ScrollView>
+                </ChipStrip>
               ) : (
                 <Text style={type.caption}>No times left today. Choose another day.</Text>
               )}

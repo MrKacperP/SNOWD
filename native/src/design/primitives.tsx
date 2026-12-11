@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { SymbolView, type SymbolViewProps } from "expo-symbols";
 import type { ReactNode } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type PressableProps, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type GestureResponderEvent, type PressableProps, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { GlassSurface, useGlassForeground, useOnGlass, type GlassAppearance } from "./glass";
 import { useAccessibilityText, useMotion, useTheme } from "./theme";
@@ -364,6 +364,20 @@ export function BottomBar({ children, bottomInset = 0, style, onHeight }: { chil
 }
 
 /* ───────────────────────────── Badges & chips ───────────────────────────── */
+
+/**
+ * One row of chips or day tiles that scrolls sideways. It bleeds to the screen edges (pass the
+ * parent's side padding as `inset`), so chips run off the edge of the screen, which reads as
+ * "scroll for more", instead of being cut off hard at the content margin. The first and last
+ * chip still line up with the content around it.
+ */
+export function ChipStrip({ children, inset = space.lg }: { children: ReactNode; inset?: number }) {
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ marginHorizontal: -inset, flexGrow: 0 }} contentContainerStyle={{ gap: space.sm, paddingHorizontal: inset }}>
+      {children}
+    </ScrollView>
+  );
+}
 
 /**
  * The look of a selected choice (chip, tile, day, option card): pale blue fill, accent outline, accent
