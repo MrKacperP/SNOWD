@@ -122,6 +122,8 @@ How it is drawn (`useGlassMode()`):
 | `blur` | iOS before 26 | `expo-blur` system chrome material, hairline edge |
 | `solid` | Android; **any platform with Reduce Transparency on** | Opaque `chrome` (light) or brand navy (dark), hairline edge, soft shadow |
 
+**Previewing the fallbacks.** In a development build, Settings → Appearance → Developer has **Force blur** (the iOS 18–25 look) and **Force solid** (Android / Reduce Transparency). They call `setGlassOverride()`, are in memory only, and do nothing in release builds. The system tab bar keeps its own look.
+
 The availability check also guards against the iOS 26 betas that lacked the glass API (they crashed). The native tab bar (`NativeTabs`) is drawn by the system: Liquid Glass on iOS 26, `glass.blur.light` before that. Native stack headers on iOS 26 get glass bar buttons from the system.
 
 Where glass is used today:
@@ -130,10 +132,13 @@ Where glass is used today:
 | --- | --- | --- |
 | Tab bar | The bar (system) | |
 | Home | Notifications bell on the header | Work-order card, shortcuts, summary list |
-| Colour header (Jobs, Messages, Profile, work order) | Back button | Search box (you type in it) |
+| Colour header (Jobs, Messages, Profile, work order) | Back button | Search box (you type in it); filter pills (outlined white, solid white + check when on) |
+| Jobs, Job board | | Job cards and board cards (solid); outlined tags for areas, size, distance |
+| Chat | The composer dock only | Bubbles, day labels, order bar, reply preview, the text field itself |
+| Settings | | Plain grouped lists (`ListGroup`/`ListRow`, `ToggleRow`) |
 | Find, map view | One panel: title, List/Map, filters; "Swipe up" handle | Shoveler cards, price pins |
 | Request service, Post a job | Bottom action dock (`BottomBar`) | The form, price summary |
-| Work order | Bottom action dock; labels over the mini map | Status card, receipt, details |
+| Work order | Bottom action dock; labels over the mini map (they wrap, and the map grows with text size) | Status card, receipt, details |
 
 ## Primitives
 
@@ -146,13 +151,14 @@ Where glass is used today:
 | `Card` | A tappable Surface | Give it an `accessibilityLabel` |
 | `Button` | Actions | `primary` (one per screen), `secondary`, `tinted`, `glass` (floating), `ghost`, `danger`, `dark`; sizes sm/md/lg |
 | `IconButton` | Icon-only actions (back, close, bell) | `label` is required; `glass` / `tinted` / `plain`; `dot` for unread |
-| `ListGroup` + `ListRow` | Settings-style lists | Tinted icon tile, value, chevron when it opens something, `destructive`, `accent` |
+| `ListGroup` + `ListRow` | Settings-style lists | Tinted icon tile, value, chevron when it opens something, `destructive`, `accent`. At the accessibility sizes the value moves under the title (stacked) |
 | `SectionHeader` | Small-capitals heading over a group | Optional action keeps a 44pt target |
 | `SheetHeader` | Top of a modal sheet | Grabber, Cancel, centred title, optional trailing action. Plain, since the sheet is already glass on iOS 26 |
 | `BottomBar` | A screen's main action pinned to the bottom | Glass dock; pass the safe-area bottom inset and pad the scroll content |
 | `Badge` | Status labels | Add `icon` when the colour carries meaning |
+| `ChipStrip` | One sideways-scrolling row of chips or day tiles | Bleeds to the screen edge (`inset` = the parent's side padding) so chips run off the edge instead of being cut at the margin |
 | `Chip` | Toggle filters and choices | Selected = pale blue, accent outline and a check (`selectedStyle`) + VoiceOver "selected" |
-| `Segmented` | 2–4 views of the same thing (List / Map) | Accent pill on the selected segment |
+| `Segmented` | 2–4 views of the same thing (List / Map) | Raised white thumb on the selected segment |
 | `EmptyState` | Nothing here yet | Icon, title saying what's missing, one line on what to do, one action |
 
 ## Accessibility rules
@@ -161,6 +167,7 @@ Where glass is used today:
 - **Colour is never the only cue**: pair status colours with an icon or words (`Badge icon`, `Notice` icons, step labels).
 - **Targets**: 44 × 44 pt minimum. Small visuals get `hitSlop` up to 44.
 - **Dynamic Type**: everything scales; layouts wrap. Cap only unwrappable chrome (`textScaleCap`). Test at the largest accessibility size.
+- **Accessibility text sizes** (`useAccessibilityText()`, font scale 1.6 and up, iOS AX1+): side-by-side layouts become one column (ListRow values, job card prices, board card header and buttons), nothing truncates, and views that need room open as a list (Find opens in List for everyone; keep it that way).
 - **VoiceOver**: every icon-only control has a label; tappable cards have one label and expose inner actions as `accessibilityActions` (see the Find cards' "Request service"); headers use `accessibilityRole="header"`; selected state uses `accessibilityState`.
 - **Reduce Motion**: use `useMotion()`; no scale/slide/bounce/parallax when it's on.
 - **Reduce Transparency**: glass becomes solid automatically (`useGlassMode()`); never build translucency that bypasses `GlassSurface`.
@@ -172,3 +179,17 @@ Where glass is used today:
 2. Replace hand-made cards, rows, chips and buttons with the primitives.
 3. Move floating controls onto `GlassSurface` / `IconButton variant="glass"` / `BottomBar`; leave content solid.
 4. Check: `npx tsc --noEmit`, `npx expo lint`, then on device with large text, Reduce Motion and Reduce Transparency.
+
+## Remaining steps
+
+Done on `ben/design-glass-2026-12-11`: tokens and primitives; tab bar, Home, Find, request sheet, Post a job, work order, Profile; selection and grey decisions; ListRow stacking; Jobs, Job board; chat composer; Settings lists; the dev glass switch; the wrapping map label; edge-to-edge chip rows.
+
+Still to do, in this order:
+
+1. **Check this round on a simulator** at default size, AX5, Reduce Transparency and with Force blur: Jobs, Job board, Messages, a chat with the keyboard open (the newest message must clear the composer), Settings → Money and Verification, the work-order map label, the request sheet's chip rows.
+2. **Profile at AX5** (screenshot 14): the header name and meta still truncate and the "Verify your ID" nudge runs under the tab bar. Let the header wrap, and pad the scroll content by the tab bar.
+3. **Login** (`app/login.tsx`): not migrated on purpose while Kacper has uncommitted work there. Migrate once that lands.
+4. **Onboarding** (`app/onboarding.tsx`, `components/onboarding/*`): still on the legacy constants. Its chips already use the pale-blue selection; move the rest to `Txt` / `useTheme` and the primitives.
+5. **Remaining legacy screens**: Messages rows, Support chat (`settings/support.tsx`: give its composer the same glass dock as chat), Invite (`settings/clients.tsx`), Account, Branding, Property, Payouts (`settings/payments.tsx`, presentation only), Delete account, Service area. Swap `colors.*` / `type.*` for roles and primitives.
+6. **Retire the legacy layer**: once nothing imports `colors` / `type` / `font` from `~/lib/theme` or the wrappers in `components/ui.tsx` and `components/kit.tsx`, delete them.
+7. **Dark mode** stays **off**. Turn it on only after step 6: flip `DARK_MODE_ENABLED` and `userInterfaceStyle`, then check every screen.
