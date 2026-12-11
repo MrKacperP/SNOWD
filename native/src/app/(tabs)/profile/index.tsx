@@ -122,9 +122,9 @@ export default function Profile() {
                     <View key={stat.label} style={[styles.stat, i > 0 && styles.statDivider]}>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                         {stat.star ? <Icon name="star.fill" size={15} color="#f5b301" /> : null}
-                        <Text style={styles.statValue}>{stat.value}</Text>
+                        <Text style={styles.statValue} maxFontSizeMultiplier={textScaleCap.display}>{stat.value}</Text>
                       </View>
-                      <Txt variant="footnote" color="textSecondary">{stat.label}</Txt>
+                      <Txt variant="footnote" color="textSecondary" maxFontSizeMultiplier={textScaleCap.display}>{stat.label}</Txt>
                     </View>
                   ))}
                 </View>
