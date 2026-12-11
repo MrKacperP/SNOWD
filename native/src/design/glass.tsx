@@ -1,6 +1,6 @@
 import { BlurView } from "expo-blur";
 import { GlassContainer, GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
 import { Platform, StyleSheet, View, type StyleProp, type ViewProps, type ViewStyle } from "react-native";
 import { useReduceTransparency, useTheme } from "./theme";
 import { continuous, darkColors, elevation, glass, lightColors, radius as radii } from "./tokens";
@@ -32,9 +32,37 @@ function liquidGlassAvailable() {
  * - "blur": older iOS, a system material blur (expo-blur).
  * - "solid": Android, and whenever Reduce Transparency is on: an opaque tinted surface.
  */
+/* ── Dev-only override, to preview the fallbacks on an iOS 26 simulator ──
+ * Settings → Appearance → Developer (only in development builds) can force every GlassSurface to
+ * draw as "blur" (what iOS 18–25 users see) or "solid" (Android and Reduce Transparency). It is
+ * in-memory only and ignored in release builds. The system tab bar is drawn by iOS and is not
+ * affected. */
+let devOverride: Exclude<GlassMode, "liquid"> | null = null;
+const devListeners = new Set<() => void>();
+
+/** Dev builds only: force the glass fallback ("blur" or "solid"), or pass null to go back to automatic. */
+export function setGlassOverride(mode: Exclude<GlassMode, "liquid"> | null) {
+  if (!__DEV__) return;
+  devOverride = mode;
+  devListeners.forEach((l) => l());
+}
+
+/** The current dev override (always null in release builds). */
+export function useGlassOverride() {
+  return useSyncExternalStore(
+    (l) => {
+      devListeners.add(l);
+      return () => devListeners.delete(l);
+    },
+    () => (__DEV__ ? devOverride : null),
+  );
+}
+
 export function useGlassMode(): GlassMode {
   const reduceTransparency = useReduceTransparency();
+  const override = useGlassOverride();
   if (reduceTransparency) return "solid";
+  if (override) return override;
   if (Platform.OS === "ios") return liquidGlassAvailable() ? "liquid" : "blur";
   return "solid";
 }

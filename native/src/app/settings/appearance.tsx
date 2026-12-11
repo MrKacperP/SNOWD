@@ -2,6 +2,7 @@ import * as Haptics from "expo-haptics";
 import { Stack } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Group, Icon, Screen, SectionTitle, ToggleRow } from "~/components/ui";
+import { setGlassOverride, useGlassOverride } from "~/design";
 import { THEMES, useAppearance, type ThemeKey } from "~/lib/appearance";
 import { colors, radius, space, type } from "~/lib/theme";
 
@@ -65,7 +66,25 @@ export default function Appearance() {
           />
         </Group>
         <Text style={type.caption}>Saved on this phone. Job step colours (orange, teal, blue, purple, green) stay the same so progress always reads the same way.</Text>
+
+        {/* Development builds only: preview the glass fallbacks on an iOS 26 simulator. */}
+        {__DEV__ ? <GlassPreview /> : null}
       </Screen>
+    </>
+  );
+}
+
+/** Dev-only switches that force every GlassSurface to its older-iOS (blur) or solid fallback. */
+function GlassPreview() {
+  const override = useGlassOverride();
+  return (
+    <>
+      <SectionTitle>Developer</SectionTitle>
+      <Group>
+        <ToggleRow title="Force blur" body="Draw glass the way iOS 18 to 25 does (blur material). Not saved; development builds only." value={override === "blur"} onValueChange={(v) => setGlassOverride(v ? "blur" : null)} />
+        <ToggleRow title="Force solid" body="Draw glass as solid chrome, as on Android or with Reduce Transparency." value={override === "solid"} onValueChange={(v) => setGlassOverride(v ? "solid" : null)} last />
+      </Group>
+      <Text style={type.caption}>The tab bar is drawn by iOS and keeps its own look.</Text>
     </>
   );
 }
