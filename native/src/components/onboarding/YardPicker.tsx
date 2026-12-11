@@ -180,8 +180,8 @@ function Chip({ title, hint, icon, on, onToggle }: { title: string; hint: string
       onPress={onToggle}
       style={({ pressed }) => [styles.chip, on && styles.chipOn, pressed && { transform: [{ scale: 0.97 }] }]}
     >
-      <Icon name={on ? "checkmark" : icon} size={14} color={on ? "#fff" : ds.ink3} weight={on ? "bold" : undefined} />
-      <Text style={[styles.chipText, on && { color: "#fff" }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{title}</Text>
+      <Icon name={on ? "checkmark" : icon} size={14} color={on ? ds.accent : ds.ink3} weight={on ? "bold" : undefined} />
+      <Text style={[styles.chipText, on && { color: ds.accent }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>{title}</Text>
     </Pressable>
   );
 }
@@ -230,6 +230,7 @@ const styles = StyleSheet.create({
   tagText: { fontSize: 12, lineHeight: 15, color: ds.ink, fontFamily: family.bodyBold },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { flexGrow: 1, flexBasis: "45%", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 48, paddingHorizontal: 14, borderRadius: 999, backgroundColor: ds.card, borderWidth: 1.5, borderColor: ds.border },
-  chipOn: { backgroundColor: ds.accent, borderColor: ds.accent },
+  // Selected: pale blue with an accent outline and a check (solid blue is for the main action only).
+  chipOn: { backgroundColor: ds.accentSoft, borderColor: ds.accent },
   chipText: { fontSize: 16, color: ds.ink, fontFamily: family.bodySemi },
 });

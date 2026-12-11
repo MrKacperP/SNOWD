@@ -101,8 +101,8 @@ export default function Find() {
         {shown.map((op, i) =>
           typeof op.lat === "number" && typeof op.lng === "number" ? (
             <Marker key={op.uid} coordinate={{ latitude: op.lat, longitude: op.lng }} onPress={() => focus(i)} tracksViewChanges={false} accessibilityLabel={`${op.businessName || op.displayName}, ${money(quoteFor(op, profile).cash)}`}>
-              <View style={[styles.pricePin, i === selected && { backgroundColor: color.accent, borderColor: color.accent }]}>
-                <Text style={[typeScale.subheadStrong, { color: i === selected ? color.textOnAccent : color.text }]} maxFontSizeMultiplier={textScaleCap.chrome}>{money(quoteFor(op, profile).cash).replace(".00", "")}</Text>
+              <View style={[styles.pricePin, i === selected && { backgroundColor: color.text, borderColor: color.text }]}>
+                <Text style={[typeScale.subheadStrong, { color: i === selected ? color.surface : color.text }]} maxFontSizeMultiplier={textScaleCap.chrome}>{money(quoteFor(op, profile).cash).replace(".00", "")}</Text>
               </View>
             </Marker>
           ) : null,

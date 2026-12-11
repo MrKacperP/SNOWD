@@ -31,7 +31,6 @@ export const palette = {
   ink900: "#112b3b",
   ink700: "#294653",
   ink500: "#526873",
-  ink450: "#5c6d77",
   ink300: "#7e8f99",
   ink200: "#c3ced6",
   ink150: "#d8e2e6",
@@ -59,7 +58,6 @@ export const palette = {
   night500: "#5d7182",
   frost: "#eef3f7",
   frost2: "#a7b6c2",
-  frost3: "#8b9daa",
 } as const;
 
 /* ───────────────────────────── Colour roles ───────────────────────────── */
@@ -79,8 +77,6 @@ export type ColorRoles = {
   surfaceSecondary: string;
   text: string;
   textSecondary: string;
-  /** Placeholders, captions, metadata. Still 4.5:1. */
-  textTertiary: string;
   /** Text and icons on an `accent` fill. */
   textOnAccent: string;
   /** Text on the SNOWD blue header band. */
@@ -127,7 +123,6 @@ export const lightColors: ColorRoles = {
   surfaceSecondary: palette.ink50,
   text: palette.ink900,
   textSecondary: palette.ink500,
-  textTertiary: palette.ink450,
   textOnAccent: palette.white,
   textOnBrand: palette.white,
   textOnBrandSecondary: "#dbe6ff",
@@ -168,7 +163,6 @@ export const darkColors: ColorRoles = {
   surfaceSecondary: palette.night850,
   text: palette.frost,
   textSecondary: palette.frost2,
-  textTertiary: palette.frost3,
   textOnAccent: palette.white,
   textOnBrand: palette.white,
   textOnBrandSecondary: "#dbe6ff",

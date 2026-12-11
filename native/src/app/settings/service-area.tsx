@@ -170,7 +170,8 @@ export default function ServiceAreaSettings() {
                     }}
                     style={({ pressed }) => [styles.chip, on && styles.chipOn, pressed && { transform: [{ scale: 0.96 }] }]}
                   >
-                    <Text style={[styles.chipText, on && { color: "#fff" }]}>{`${r} km`}</Text>
+                    {on ? <Icon name="checkmark" size={13} color={ds.accent} weight="bold" /> : null}
+                    <Text style={[styles.chipText, on && { color: ds.accent }]}>{`${r} km`}</Text>
                   </Pressable>
                 );
               })}
@@ -195,6 +196,6 @@ const styles = StyleSheet.create({
   doneText: { fontSize: 15, color: "#fff", fontFamily: family.bodySemi },
   radius: { gap: 12, padding: 14, borderRadius: 18, backgroundColor: ds.card, borderWidth: 1, borderColor: ds.borderSoft },
   chip: { minHeight: tap, paddingHorizontal: 16, borderRadius: 999, backgroundColor: ds.card, borderWidth: 1.5, borderColor: ds.border, alignItems: "center", justifyContent: "center" },
-  chipOn: { backgroundColor: ds.accent, borderColor: ds.accent },
+  chipOn: { backgroundColor: ds.accentSoft, borderColor: ds.accent },
   chipText: { fontSize: 16, color: ds.ink, fontFamily: family.bodySemi },
 });

@@ -288,7 +288,7 @@ export function ListRow({ title, icon, iconTint, subtitle, value, onPress, destr
           </Txt>
         ) : null}
         {trailing}
-        {onPress ? <Icon name="chevron.right" size={13} color={color.textTertiary} /> : null}
+        {onPress ? <Icon name="chevron.right" size={13} color={color.textSecondary} /> : null}
       </View>
     </Pressable>
   );
@@ -362,6 +362,12 @@ export function BottomBar({ children, bottomInset = 0, style, onHeight }: { chil
 
 /* ───────────────────────────── Badges & chips ───────────────────────────── */
 
+/**
+ * The look of a selected choice (chip, tile, day, option card): pale blue fill, accent outline, accent
+ * text. Pair it with a check. Solid accent is reserved for the screen's main action button.
+ */
+export const selectedStyle = (c: ColorRoles): ViewStyle => ({ backgroundColor: c.accentSoft, borderColor: c.accent });
+
 export type BadgeTone = "neutral" | "accent" | "success" | "warning" | "danger" | "highlight";
 
 const badgeColors = (c: ColorRoles, tone: BadgeTone) =>
@@ -389,14 +395,14 @@ export function Badge({ label, tone = "neutral", icon }: { label: string; tone?:
 }
 
 /**
- * A choice you can toggle (filters, services, times). Selected is filled with the accent, and
- * VoiceOver hears "selected". On glass it drops its outline for a faint neutral wash.
+ * A choice you can toggle (filters, services, times). Selected is pale blue with an accent outline
+ * and a check (solid blue is reserved for the main action button), and VoiceOver hears "selected". On glass it drops its outline for a faint neutral wash.
  */
 export function Chip({ label, selected, onPress, icon, accessibilityLabel }: { label: string; selected?: boolean; onPress?: () => void; icon?: SymbolName; accessibilityLabel?: string }) {
   const { color } = useTheme();
   const onGlass = useOnGlass();
   const glassFg = onGlass === "dark" ? color.textOnBrand : color.text;
-  const fg = selected ? color.textOnAccent : onGlass ? glassFg : color.text;
+  const fg = selected ? color.accentText : onGlass ? glassFg : color.text;
   return (
     <Pressable
       accessibilityRole="button"
@@ -410,11 +416,12 @@ export function Chip({ label, selected, onPress, icon, accessibilityLabel }: { l
       style={({ pressed }) => [
         styles.chip,
         continuous,
-        selected ? { backgroundColor: color.accent, borderColor: color.accent } : onGlass ? styles.chipOnGlass : { backgroundColor: color.surface, borderColor: color.borderStrong },
+        selected ? selectedStyle(color) : onGlass ? styles.chipOnGlass : { backgroundColor: color.surface, borderColor: color.borderStrong },
         pressed && { opacity: 0.75 },
       ]}
     >
-      {icon ? <Icon name={icon} size={14} color={fg} /> : null}
+      {/* Selected shows a check as well as the pale blue, so the state is never colour-only. */}
+      {selected ? <Icon name="checkmark" size={13} color={fg} weight="bold" /> : icon ? <Icon name={icon} size={14} color={fg} /> : null}
       <Text style={[typeScale.subheadStrong, { color: fg }]} maxFontSizeMultiplier={textScaleCap.display}>
         {label}
       </Text>
@@ -424,7 +431,7 @@ export function Chip({ label, selected, onPress, icon, accessibilityLabel }: { l
 
 /**
  * Two to four mutually exclusive views (List / Map). Draws as one capsule; the selected segment is
- * a solid accent pill. Put it on a GlassSurface when it floats over content; there its track is the
+ * a raised white thumb. Put it on a GlassSurface when it floats over content; there its track is the
  * same neutral wash as a chip, so the idle segment still reads as part of a control.
  */
 export function Segmented<T extends string>({ options, value, onChange }: { options: { value: T; label: string; icon?: SymbolName; accessibilityLabel?: string }[]; value: T; onChange: (next: T) => void }) {
@@ -447,10 +454,10 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
               void Haptics.selectionAsync();
               onChange(o.value);
             }}
-            style={[styles.segmentItem, on && { backgroundColor: color.accent }]}
+            style={[styles.segmentItem, on && [styles.segmentThumb, { backgroundColor: color.surface }]]}
           >
-            {o.icon ? <Icon name={o.icon} size={14} color={on ? color.textOnAccent : idle} /> : null}
-            <Text style={[typeScale.subheadStrong, { color: on ? color.textOnAccent : idle }]} maxFontSizeMultiplier={textScaleCap.chrome}>
+            {o.icon ? <Icon name={o.icon} size={14} color={on ? color.accentText : idle} /> : null}
+            <Text style={[typeScale.subheadStrong, { color: on ? color.text : idle }]} maxFontSizeMultiplier={textScaleCap.chrome}>
               {o.label}
             </Text>
           </Pressable>
@@ -509,6 +516,8 @@ const styles = StyleSheet.create({
   // On glass a chip is a faint neutral wash, not another opaque layer.
   chipOnGlass: { backgroundColor: "rgba(120,130,140,0.14)", borderColor: "transparent" },
   segment: { flexDirection: "row", alignSelf: "flex-start", padding: 4, gap: 4, borderRadius: radius.pill },
+  // iOS-style thumb: the picked segment is a raised white pill, not a blue one (blue is for the main action).
+  segmentThumb: { ...depth.level1 },
   segmentItem: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: space.lg, minHeight: 36, borderRadius: radius.pill },
   empty: { alignItems: "center", paddingVertical: space.huge, paddingHorizontal: space.xxl, gap: space.md },
   emptyIcon: { width: 64, height: 64, borderRadius: radius.lg, alignItems: "center", justifyContent: "center" },

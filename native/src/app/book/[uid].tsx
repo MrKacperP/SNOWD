@@ -10,7 +10,7 @@ import { formatServiceAddress, profileLocation, type ServiceLocation } from "@/l
 import { SERVICE_LABELS, SHOVELING_SERVICES, type ClientProfile, type OperatorProfile, type ServiceType } from "@/lib/types";
 import { useLargeText } from "~/components/dashboard";
 import { Avatar, Button, Chip, Icon, Loading, Notice } from "~/components/ui";
-import { BottomBar, fontFamily, radius, SheetHeader, Surface, textScaleCap, Txt, typeScale, useTheme } from "~/design";
+import { BottomBar, fontFamily, radius, selectedStyle, SheetHeader, Surface, textScaleCap, Txt, typeScale, useTheme } from "~/design";
 import type { SymbolViewProps } from "expo-symbols";
 import { useAuth } from "~/context/auth";
 import { api, requestId, API_URL } from "~/lib/api";
@@ -190,10 +190,10 @@ export default function Book() {
                     accessibilityState={{ selected: day === i }}
                     accessibilityLabel={i === 0 ? "Today" : d.toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" })}
                     onPress={() => { setDay(i); setHour(null); }}
-                    style={{ minWidth: 56, minHeight: 56, paddingVertical: 6, borderRadius: radius.md, borderCurve: "continuous", alignItems: "center", justifyContent: "center", backgroundColor: day === i ? color.accent : color.surface, borderWidth: 1, borderColor: day === i ? color.accent : color.borderStrong }}
+                    style={{ minWidth: 56, minHeight: 56, paddingVertical: 6, borderRadius: radius.md, borderCurve: "continuous", alignItems: "center", justifyContent: "center", borderWidth: 1, ...(day === i ? selectedStyle(color) : { backgroundColor: color.surface, borderColor: color.borderStrong }) }}
                   >
-                    <Text style={[typeScale.footnote, { color: day === i ? color.textOnAccent : color.textSecondary }]}>{i === 0 ? "Today" : d.toLocaleDateString("en-CA", { weekday: "short" })}</Text>
-                    <Text style={[typeScale.title3, { color: day === i ? color.textOnAccent : color.text }]}>{d.getDate()}</Text>
+                    <Text style={[typeScale.footnote, { color: day === i ? color.accentText : color.textSecondary }]}>{i === 0 ? "Today" : d.toLocaleDateString("en-CA", { weekday: "short" })}</Text>
+                    <Text style={[typeScale.title3, { color: day === i ? color.accentText : color.text }]}>{d.getDate()}</Text>
                   </Pressable>
                 ))}
               </Strip>
@@ -284,7 +284,7 @@ function Part({ title, hint, children }: { title: string; hint?: string; childre
     <View style={{ gap: space.sm }}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: space.sm, paddingHorizontal: space.xs }}>
         <Txt accessibilityRole="header" variant="overline" color="textSecondary">{title}</Txt>
-        {hint ? <Txt variant="footnote" color="textTertiary">{hint}</Txt> : null}
+        {hint ? <Txt variant="footnote" color="textSecondary">{hint}</Txt> : null}
       </View>
       {children}
     </View>

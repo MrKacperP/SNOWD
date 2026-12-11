@@ -230,7 +230,7 @@ export default function Profile() {
               <Row icon="rectangle.portrait.and.arrow.right" label="Sign out" tint={colors.accent} onPress={() => Alert.alert("Sign out?", "You can sign back in any time. Your orders and messages are kept.", [{ text: "Cancel", style: "cancel" }, { text: "Sign out", onPress: () => void signOut() }])} />
               <Row icon="trash.fill" label="Delete account" tint={colors.danger} onPress={() => go("/settings/delete")} last />
             </Group>
-            <Txt variant="footnote" color="textTertiary" style={{ textAlign: "center" }}>SNOWD {Constants.expoConfig?.version}</Txt>
+            <Txt variant="footnote" color="textSecondary" style={{ textAlign: "center" }}>SNOWD {Constants.expoConfig?.version}</Txt>
           </View>
         </Screen>
       </SwipeTabs>

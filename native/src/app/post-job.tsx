@@ -210,9 +210,9 @@ export default function PostJob() {
             <>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                 {DAYS.map((d, i) => (
-                  <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: day === i }} accessibilityLabel={i === 0 ? "Today" : d.toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" })} onPress={() => { setDay(i); setHour(null); }} style={[styles.day, day === i && { backgroundColor: colors.accent, borderColor: colors.accent }]}>
-                    <Text style={[typeScale.footnote, { color: day === i ? "#fff" : colors.muted }]}>{i === 0 ? "Today" : d.toLocaleDateString("en-CA", { weekday: "short" })}</Text>
-                    <Text style={[typeScale.title3, { color: day === i ? "#fff" : colors.ink }]}>{d.getDate()}</Text>
+                  <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: day === i }} accessibilityLabel={i === 0 ? "Today" : d.toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" })} onPress={() => { setDay(i); setHour(null); }} style={[styles.day, day === i && { backgroundColor: colors.accentSoft, borderColor: colors.accent }]}>
+                    <Text style={[typeScale.footnote, { color: day === i ? colors.accent : colors.muted }]}>{i === 0 ? "Today" : d.toLocaleDateString("en-CA", { weekday: "short" })}</Text>
+                    <Text style={[typeScale.title3, { color: day === i ? colors.accent : colors.ink }]}>{d.getDate()}</Text>
                   </Pressable>
                 ))}
               </ScrollView>

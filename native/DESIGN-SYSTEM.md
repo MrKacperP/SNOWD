@@ -29,9 +29,8 @@ The brand comes from the logo: **SNOWD blue** (the wordmark and app icon; `accen
 | `surface` | Cards, sheets, grouped lists | #ffffff | |
 | `surfaceSecondary` | Pressed rows, wells, tracks | #f0f4f8 | |
 | `text` | Body and headings | #112b3b | 14.7:1 on surface, 13.8:1 on background |
-| `textSecondary` | Supporting text | #526873 | 5.9:1 on surface, 5.3:1 on surfaceSecondary |
-| `textTertiary` | Captions, placeholders, metadata | #5c6d77 | 5.4:1 surface, 5.1:1 background, 4.9:1 surfaceSecondary |
-| `accent` / `textOnAccent` | Primary buttons, selected chips | #2350ff / #fff | 5.7:1 |
+| `textSecondary` | Supporting text, captions, placeholders, metadata | #526873 | 5.9:1 on surface, 5.3:1 on surfaceSecondary |
+| `accent` / `textOnAccent` | The main action button only | #2350ff / #fff | 5.7:1 |
 | `accentText` | Links, "Edit", tinted icons | #2350ff | 5.7:1 on surface, 5.1:1 on accentSoft |
 | `borderStrong` | Outlines that identify a control (fields, chips, day tiles) | #7e8f99 | 3.35:1 on surface, 3.15:1 on background, 3.03:1 on surfaceSecondary (WCAG 1.4.11) |
 | `separator`, `border` | Hairlines and card outlines (decorative) | #e3e9ef, #d8e2e6 | not relied on |
@@ -46,7 +45,11 @@ The brand comes from the logo: **SNOWD blue** (the wordmark and app icon; `accen
 
 Ratios were computed with the WCAG 2.x formula for these exact values.
 
-**Dark mode.** `darkColors` is fully defined and contrast-checked (e.g. `text` 15.7:1, `textTertiary` 5.6:1 on `surfaceSecondary`, `borderStrong` 3.5:1, `textOnAccent` 5.5:1). It is **switched off** (`DARK_MODE_ENABLED = false` in `theme.tsx`, `userInterfaceStyle: "light"` in app.json) because most screens still read the light-only legacy constants. To turn it on: move the remaining screens to `useTheme()`, then flip both switches and check every screen.
+**Grey text.** There is one secondary grey (`textSecondary`, #526873). A separate tertiary grey (#5c6d77) was merged into it: the lightest grey that still reaches 4.5:1 on `surfaceSecondary` (about #5f6f79) is too close to #526873 to read as a different level, so hierarchy comes from size and weight instead. `colors.faint` in the legacy constants now points at `textSecondary`.
+
+**Selection.** Selected chips, tiles, days and options are **pale blue** (`accentSoft`) with an `accent` outline, accent text and a **check**: use `selectedStyle(color)`. A `Segmented` control shows the picked segment as a raised white thumb. **Solid blue (`accent` fill) is only for the main action button.** The selected price pin on the map is navy, as a marker rather than a choice.
+
+**Dark mode.** `darkColors` is fully defined and contrast-checked (e.g. `text` 15.7:1, `textSecondary` 7.6:1 on `surfaceSecondary`, `borderStrong` 3.5:1, `textOnAccent` 5.5:1). It is **switched off** (`DARK_MODE_ENABLED = false` in `theme.tsx`, `userInterfaceStyle: "light"` in app.json) because most screens still read the light-only legacy constants. To turn it on: move the remaining screens to `useTheme()`, then flip both switches and check every screen.
 
 **Theme colours.** The Appearance setting (`lib/appearance.tsx`) still recolours the header band, and work-order step colours (`stepColors` in lib/theme.ts) still tint the header while a job is live. Those are user/brand features and stay outside the role system.
 
@@ -148,7 +151,7 @@ Where glass is used today:
 | `SheetHeader` | Top of a modal sheet | Grabber, Cancel, centred title, optional trailing action. Plain, since the sheet is already glass on iOS 26 |
 | `BottomBar` | A screen's main action pinned to the bottom | Glass dock; pass the safe-area bottom inset and pad the scroll content |
 | `Badge` | Status labels | Add `icon` when the colour carries meaning |
-| `Chip` | Toggle filters and choices | Selected = accent fill + VoiceOver "selected" |
+| `Chip` | Toggle filters and choices | Selected = pale blue, accent outline and a check (`selectedStyle`) + VoiceOver "selected" |
 | `Segmented` | 2–4 views of the same thing (List / Map) | Accent pill on the selected segment |
 | `EmptyState` | Nothing here yet | Icon, title saying what's missing, one line on what to do, one action |
 

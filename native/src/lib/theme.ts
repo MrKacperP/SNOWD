@@ -12,8 +12,8 @@ export const colors = {
   ink: role.text,
   text: role.text,
   muted: role.textSecondary,
-  // 4.8:1 on the page and on grey wells, so small labels and placeholders stay readable.
-  faint: role.textTertiary,
+  // There is one secondary grey now (see DESIGN-SYSTEM.md → Grey text); faint is kept as a name only.
+  faint: role.textSecondary,
   bg: role.background,
   surface: role.surface,
   surfaceAlt: role.surfaceSecondary,
