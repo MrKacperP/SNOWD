@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { Stack, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, Platform, Pressable, Text, View } from "react-native";
+import { Alert, Platform, Pressable, StyleSheet, View } from "react-native";
 import Animated, { FadeInDown, FadeOut, LinearTransition } from "react-native-reanimated";
 import type { BoardPost } from "@/lib/jobPosts";
 import { SERVICE_LABELS } from "@/lib/types";
@@ -12,7 +12,8 @@ import { useAuth } from "~/context/auth";
 import { money } from "~/lib/format";
 import { acceptPost, ago, blockPoster, POST_REPORT_REASONS, reportPost, useBoard, whenLabel } from "~/lib/jobPosts";
 import { choose } from "~/lib/safety";
-import { colors, space, type } from "~/lib/theme";
+import { colors, space } from "~/lib/theme";
+import { radius, Txt, useAccessibilityText, useTheme } from "~/design";
 
 const SIZE: Record<string, string> = { small: "Small driveway", medium: "Medium driveway", large: "Large driveway", commercial: "Commercial lot" };
 
@@ -123,6 +124,12 @@ function PostCard({ post, onTaken, onGone, onSkip, onBlocked }: { post: BoardPos
   const areas = post.serviceTypes.map((s) => SERVICE_LABELS[s]);
   const km = post.distanceKm == null ? null : post.distanceKm < 10 ? post.distanceKm.toFixed(1) : String(Math.round(post.distanceKm));
   const asap = post.scheduleMode !== "scheduled";
+  const stacked = useAccessibilityText();
+  const menu = (
+    <Pressable hitSlop={8} accessibilityRole="button" accessibilityLabel="Report or block" onPress={() => postMenu(post, onSkip, onBlocked)} style={styles.menu}>
+      <Icon name="ellipsis" size={18} color={colors.muted} />
+    </Pressable>
+  );
 
   const take = async () => {
     setBusy(true);
@@ -147,60 +154,70 @@ function PostCard({ post, onTaken, onGone, onSkip, onBlocked }: { post: BoardPos
     ]);
 
   return (
+    // A solid card: the offer is content, so it is never glass.
     <Card style={{ gap: space.md }}>
-      {/* What you earn first, big, like a ride offer; how far it is on the right. */}
-      <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space.md }}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={{ fontSize: 34, fontWeight: "800", color: colors.ink, fontVariant: ["tabular-nums"], letterSpacing: -0.5 }}>{money(post.offer)}</Text>
-          <Text style={type.caption}>you earn · {post.paymentMethod === "credit" ? "paid by card" : "paid in cash"}</Text>
+      {/* What you earn first, big, like a ride offer; how far it is on the right (underneath at the largest text sizes). */}
+      <View style={[{ flexDirection: "row", alignItems: "flex-start", gap: space.md }, stacked && { flexDirection: "column" }]}>
+        <View style={{ flex: stacked ? undefined : 1, gap: 2, alignSelf: "stretch" }}>
+          <View style={{ flexDirection: "row", alignItems: "flex-start" }}>
+            <Txt variant="metric" style={{ flex: 1, fontSize: 34, lineHeight: 40 }}>{money(post.offer)}</Txt>
+            {stacked ? menu : null}
+          </View>
+          <Txt variant="footnote" color="textSecondary">you earn · {post.paymentMethod === "credit" ? "paid by card" : "paid in cash"}</Txt>
         </View>
-        <View style={{ alignItems: "flex-end", gap: 6 }}>
-          <Pressable hitSlop={12} accessibilityRole="button" accessibilityLabel="Report or block" onPress={() => postMenu(post, onSkip, onBlocked)} style={{ minHeight: 28, minWidth: 36, alignItems: "flex-end", justifyContent: "center" }}>
-            <Icon name="ellipsis" size={18} color={colors.muted} />
-          </Pressable>
-          {km ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: colors.surfaceAlt }}>
-              <Icon name="location.fill" size={12} color={colors.ink} />
-              <Text style={{ fontSize: 14, fontWeight: "700", color: colors.ink }}>{km} km</Text>
-            </View>
-          ) : null}
+        <View style={[{ alignItems: "flex-end", gap: 6 }, stacked && { flexDirection: "row", flexWrap: "wrap", alignItems: "center" }]}>
+          {stacked ? null : menu}
+          {km ? <Tag icon="location.fill" label={`${km} km`} /> : null}
           <Badge label={asap ? "ASAP" : "Scheduled"} tone={asap ? "orange" : "blue"} />
         </View>
       </View>
 
+      {/* What to clear: outlined tags (information, not choices, so never the pale blue of a selection). */}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         {areas.map((a) => (
-          <View key={a} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: colors.accentSoft }}>
-            <Text style={{ fontSize: 14, fontWeight: "600", color: colors.accentDark }}>{a}</Text>
-          </View>
+          <Tag key={a} label={a} />
         ))}
-        <View style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: colors.surfaceAlt }}>
-          <Text style={{ fontSize: 14, fontWeight: "600", color: colors.muted }}>{SIZE[post.propertySize] || "Driveway"}</Text>
-        </View>
+        <Tag label={SIZE[post.propertySize] || "Driveway"} />
       </View>
 
       <View style={{ gap: 6 }}>
-        <Detail icon="mappin.and.ellipse" text={`${post.city}${post.province ? `, ${post.province}` : ""} · exact address after you accept`} />
-        <Detail icon={asap ? "bolt.fill" : "calendar"} text={asap ? `As soon as possible · ${timeLeft(post.expiresAt)}` : whenLabel(post)} />
-        {post.specialInstructions ? <Detail icon="text.bubble" text={`“${post.specialInstructions}”`} lines={3} /> : null}
+        <Detail icon="mappin.and.ellipse" text={`${post.city}${post.province ? `, ${post.province}` : ""} · exact address after you accept`} lines={stacked ? undefined : 1} />
+        <Detail icon={asap ? "bolt.fill" : "calendar"} text={asap ? `As soon as possible · ${timeLeft(post.expiresAt)}` : whenLabel(post)} lines={stacked ? undefined : 1} />
+        {post.specialInstructions ? <Detail icon="text.bubble" text={`“${post.specialInstructions}”`} lines={stacked ? undefined : 3} /> : null}
       </View>
 
-      <View style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}>
-        <Button title="Not for me" variant="secondary" disabled={busy} onPress={() => { void Haptics.selectionAsync(); onSkip(); }} style={{ flex: 1 }} />
-        <Button title={`Accept · ${money(post.offer)}`} icon="checkmark.circle.fill" loading={busy} onPress={accept} style={{ flex: 1.6 }} />
+      <View style={[{ flexDirection: "row", alignItems: "center", gap: space.sm }, stacked && { flexDirection: "column-reverse", alignItems: "stretch" }]}>
+        <Button title="Not for me" variant="secondary" disabled={busy} onPress={() => { void Haptics.selectionAsync(); onSkip(); }} style={stacked ? undefined : { flex: 1 }} />
+        <Button title={`Accept · ${money(post.offer)}`} icon="checkmark.circle.fill" loading={busy} onPress={accept} style={stacked ? undefined : { flex: 1.6 }} />
       </View>
-      <Text style={[type.caption, { textAlign: "center" }]}>Posted {ago(post.postedAt).toLowerCase()}</Text>
+      <Txt variant="footnote" color="textSecondary" style={{ textAlign: "center" }}>Posted {ago(post.postedAt).toLowerCase()}</Txt>
     </Card>
   );
 }
 
-function Detail({ icon, text, lines = 1 }: { icon: Parameters<typeof Icon>[0]["name"]; text: string; lines?: number }) {
+/** A small outlined label on a job card (distance, an area, the driveway size). */
+function Tag({ label, icon }: { label: string; icon?: Parameters<typeof Icon>[0]["name"] }) {
+  const { color } = useTheme();
+  return (
+    <View style={[styles.tag, { borderColor: color.borderStrong }]}>
+      {icon ? <Icon name={icon} size={12} color={color.text} /> : null}
+      <Txt variant="subheadStrong">{label}</Txt>
+    </View>
+  );
+}
+
+function Detail({ icon, text, lines }: { icon: Parameters<typeof Icon>[0]["name"]; text: string; lines?: number }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
       <View style={{ width: 18, alignItems: "center", paddingTop: 2 }}>
         <Icon name={icon} size={14} color={colors.muted} />
       </View>
-      <Text style={[type.callout, { flex: 1 }]} numberOfLines={lines}>{text}</Text>
+      <Txt variant="callout" color="textSecondary" style={{ flex: 1 }} numberOfLines={lines}>{text}</Txt>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  menu: { minHeight: 44, minWidth: 44, alignItems: "flex-end", justifyContent: "center", marginTop: -8 },
+  tag: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, borderWidth: 1 },
+});

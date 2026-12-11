@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import * as Haptics from "expo-haptics";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAppTheme } from "~/lib/appearance";
 import { brand, ds, family, fadeInto, fadeIntoLong, gap, gradient } from "~/lib/theme";
 import type { HeaderTone } from "~/lib/headerTone";
 import { Snowfall } from "./brand";
-import { IconButton, typeScale } from "~/design";
+import { IconButton, textScaleCap, typeScale } from "~/design";
 import { Icon } from "./ui";
 
 /**
@@ -102,20 +103,32 @@ export function HeaderSearch({ value, onChangeText, placeholder }: { value: stri
   );
 }
 
-/** A filter pill that reads well on the blue band: white when selected, see-through otherwise. */
+/**
+ * A filter pill on the blue band. Unselected it is outlined in white (no fill, so it can't be
+ * mistaken for a selected one); selected it is solid white with a check. Grows with text and
+ * keeps a 44pt target.
+ */
 export function HeaderPill({ label, selected, onPress, count }: { label: string; selected: boolean; onPress: () => void; count?: number }) {
   const theme = useAppTheme();
+  const fg = selected ? theme.deep : "#fff";
   return (
-    <Text
+    <Pressable
       accessibilityRole="tab"
       accessibilityState={{ selected }}
-      onPress={onPress}
-      suppressHighlighting
-      style={[styles.pill, selected && [styles.pillOn, { color: theme.mid }]]}
+      accessibilityLabel={count ? `${label}, ${count}` : label}
+      hitSlop={{ top: 4, bottom: 4 }}
+      onPress={() => {
+        if (!selected) void Haptics.selectionAsync();
+        onPress();
+      }}
+      style={({ pressed }) => [styles.pill, selected && styles.pillOn, pressed && { opacity: 0.75 }]}
     >
-      {label}
-      {count ? ` ${count}` : ""}
-    </Text>
+      {selected ? <Icon name="checkmark" size={12} color={fg} weight="bold" /> : null}
+      <Text style={[styles.pillText, { color: fg }]} maxFontSizeMultiplier={textScaleCap.display}>
+        {label}
+        {count ? ` ${count}` : ""}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -137,15 +150,7 @@ const styles = StyleSheet.create({
   // The search box is where you type, so it stays solid white (legible) rather than glass.
   search: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, paddingHorizontal: 14, borderRadius: 14, borderCurve: "continuous", backgroundColor: "#fff" },
   searchInput: { flex: 1, ...typeScale.callout, color: ds.ink, paddingVertical: 10 },
-  pill: {
-    overflow: "hidden",
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
-    fontFamily: family.bodySemi,
-    fontSize: 15,
-    color: "#fff",
-    backgroundColor: "rgba(255,255,255,0.16)",
-  },
-  pillOn: { backgroundColor: "#fff", color: brand.royal },
+  pill: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 36, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 999, borderWidth: 1.5, borderColor: "rgba(255,255,255,0.75)" },
+  pillOn: { backgroundColor: "#fff", borderColor: "#fff" },
+  pillText: { fontFamily: family.bodySemi, fontSize: 15, lineHeight: 20 },
 });

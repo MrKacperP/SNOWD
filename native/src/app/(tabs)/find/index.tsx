@@ -35,6 +35,8 @@ export default function Find() {
   const [onlyNearby, setOnlyNearby] = useState(true);
   const [cardsOnly, setCardsOnly] = useState(false);
   const [selected, setSelected] = useState(0);
+  // List is the default for everyone, and must stay so at the accessibility text sizes, where the
+  // floating map chrome has to cap its text (see DESIGN-SYSTEM.md → Accessibility rules).
   const [mode, setMode] = useState<"map" | "list">("list");
   const switchMode = (next: "map" | "list") => {
     void Haptics.selectionAsync();
