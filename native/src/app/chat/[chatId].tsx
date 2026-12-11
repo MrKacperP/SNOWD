@@ -23,6 +23,7 @@ import { useBlocked, useSafety } from "~/lib/safety";
 import { isObjectionable, OBJECTIONABLE_NOTE } from "@/lib/moderation";
 import { chooseUpload, storageName, uploadFile } from "~/lib/uploads";
 import { colors, radius, space, stepColor, type } from "~/lib/theme";
+import { GlassSurface } from "~/design";
 
 const REACTIONS = ["👍", "❤️", "😂", "🙏", "❄️"];
 const PERSON_TYPES = ["text", "image", "voice", "file"];
@@ -97,6 +98,8 @@ export default function ChatScreen() {
   // input box sits right on top of the keyboard with no double padding or overlap.
   const { height: keyboardHeight, progress } = useReanimatedKeyboardAnimation();
   const lift = useAnimatedStyle(() => ({ paddingBottom: Math.max(0, -keyboardHeight.value) }));
+  // Measured height of the glass composer (reply preview and safe area included); the list pads by it.
+  const [composerHeight, setComposerHeight] = useState(64);
   const composerPadding = useAnimatedStyle(() => ({ paddingBottom: interpolate(progress.value, [0, 1], [Math.max(insets.bottom, 10), 10]) }));
 
   // Old per-order chats were merged into one chat per pair of people; follow the move.
@@ -237,6 +240,10 @@ export default function ChatScreen() {
       <Animated.View style={[{ flex: 1, backgroundColor: colors.bg }, lift]}>
         {latestJob ? <OrderStatusBar job={latestJob} open={!!openJob} onPress={() => router.push(`/job/${latestJob.id}`)} /> : null}
 
+        {/* The messages run under the glass composer. This box has no padding of its own, so the
+            composer pinned to its bottom sits right on the keyboard (the outer view lifts by the
+            keyboard's height), and the list pads by the composer's measured height. */}
+        <View style={{ flex: 1 }}>
         {loading ? (
           <Loading />
         ) : (
@@ -246,7 +253,9 @@ export default function ChatScreen() {
             keyExtractor={(item) => item.id}
             keyboardDismissMode="interactive"
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ paddingHorizontal: space.md, paddingVertical: space.md }}
+            // Inverted list: paddingTop is the visual bottom, so the newest message clears the composer.
+            contentContainerStyle={{ paddingHorizontal: space.md, paddingTop: space.md + composerHeight, paddingBottom: space.md }}
+            scrollIndicatorInsets={{ top: composerHeight }}
             ListEmptyComponent={
               // A live job with no messages yet: prompt the first message.
               openJob ? (
@@ -287,6 +296,10 @@ export default function ChatScreen() {
           />
         )}
 
+        {/* The composer is the only glass on this screen: it is a control layer over the messages.
+            Bubbles, the order bar and the reply preview stay solid. */}
+        <View style={styles.composerDock} onLayout={(e) => setComposerHeight(Math.ceil(e.nativeEvent.layout.height))}>
+        <GlassSurface radius={0} style={{ borderRadius: 0 }}>
         <Animated.View style={[styles.composerWrap, composerPadding]}>
           {replyTo ? (
             <View style={styles.replyBar}>
@@ -398,6 +411,9 @@ export default function ChatScreen() {
           )}
           {voice.error ? <Text style={[type.caption, { color: colors.danger, paddingHorizontal: space.md, paddingTop: 6 }]}>{voice.error}</Text> : null}
         </Animated.View>
+        </GlassSurface>
+        </View>
+        </View>
       </Animated.View>
 
       <Modal visible={!!selected} transparent animationType="fade" onRequestClose={() => setSelected(null)}>
@@ -560,16 +576,17 @@ const styles = StyleSheet.create({
   meta: { fontSize: 13, color: colors.muted, marginTop: 4 },
   system: { backgroundColor: colors.surfaceAlt, borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 6, maxWidth: "85%" },
   reactionPill: { marginTop: -6, backgroundColor: colors.surface, borderRadius: radius.pill, paddingHorizontal: 6, paddingVertical: 2, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-  composerWrap: { backgroundColor: colors.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: 8 },
+  composerDock: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  composerWrap: { paddingTop: 8 },
   composer: { flexDirection: "row", alignItems: "flex-end", gap: 8, paddingHorizontal: space.md },
   roundButton: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surfaceAlt, alignItems: "center", justifyContent: "center" },
-  input: { flex: 1, minHeight: 44, maxHeight: 140, borderRadius: 22, borderWidth: 1.5, borderColor: colors.borderStrong, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11, fontSize: 17, color: colors.ink, backgroundColor: colors.bg },
+  input: { flex: 1, minHeight: 44, maxHeight: 140, borderRadius: 22, borderWidth: 1.5, borderColor: colors.borderStrong, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11, fontSize: 17, color: colors.ink, backgroundColor: colors.surface },
   send: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
-  replyBar: { flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: space.md, marginBottom: 8, padding: 8, borderRadius: radius.sm, backgroundColor: colors.bg },
+  replyBar: { flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: space.md, marginBottom: 8, padding: 8, borderRadius: radius.sm, backgroundColor: colors.surface },
   prompt: { alignItems: "center", gap: 10, margin: space.md, padding: space.lg, borderRadius: radius.xl, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   promptIcon: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.accentSoft, alignItems: "center", justifyContent: "center" },
   // Same shape, border and fill as `input`, so a voice note reads as part of the message field.
-  voiceField: { flex: 1, height: 44, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, borderRadius: 22, backgroundColor: colors.bg, borderWidth: 1.5, borderColor: colors.borderStrong },
+  voiceField: { flex: 1, height: 44, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.borderStrong },
   recTime: { fontSize: 15, fontWeight: "600", color: colors.ink, fontVariant: ["tabular-nums"], minWidth: 36 },
   recDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.danger },
   voiceBubble: { backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
