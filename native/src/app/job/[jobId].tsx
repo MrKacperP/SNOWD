@@ -19,7 +19,8 @@ import { useAuth } from "~/context/auth";
 import { api } from "~/lib/api";
 import { personName, useJob, usePeople } from "~/lib/data";
 import { money } from "~/lib/format";
-import { colors, radius, shadow, space, stepColor, type } from "~/lib/theme";
+import { colors, radius, space, stepColor } from "~/lib/theme";
+import { BottomBar, IconButton, Txt } from "~/design";
 import { useAppTheme } from "~/lib/appearance";
 
 type IconName = Parameters<typeof Icon>[0]["name"];
@@ -137,7 +138,7 @@ export default function JobScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Stack.Screen options={{ title: `Order #${orderNumber(job)}`, headerShown: false }} />
-      <Screen contentInsetAdjustmentBehavior="never" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentStyle={{ padding: 0, gap: space.md, paddingBottom: hasBar ? (barState.actions.length && payState.actions.length ? 172 : 104) + insets.bottom : space.xl }} onRefresh={() => undefined}>
+      <Screen contentInsetAdjustmentBehavior="never" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentStyle={{ padding: 0, gap: space.md, paddingBottom: hasBar ? (barState.actions.length && payState.actions.length ? 172 : 104) + insets.bottom + space.lg : space.xl }} onRefresh={() => undefined}>
         {/* The order number on a coloured band: back on the left, the "…" menu on the right. */}
         <TabHeader
           tone={headerTone}
@@ -153,8 +154,8 @@ export default function JobScreen() {
               <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
                 <Avatar uri={other?.logoUrl || other?.avatar} name={personName(other)} size={42} />
                 <View style={{ flex: 1, gap: 1 }}>
-                  <Text style={type.caption}>{operator ? "Customer" : "Your shoveler"}</Text>
-                  <Text style={[type.headline, { fontSize: 17 }]} numberOfLines={1}>{personName(other)}</Text>
+                  <Txt variant="footnote" color="textSecondary">{operator ? "Customer" : "Your shoveler"}</Txt>
+                  <Txt variant="headline" numberOfLines={1}>{personName(other)}</Txt>
                 </View>
                 <RoundAction icon="bubble.left.fill" label="Message" onPress={() => router.push(`/chat/${job.chatId}`)} />
                 {phone ? <RoundAction icon="phone.fill" label="Call" onPress={() => void Linking.openURL(`tel:${phone.replace(/[^\d+]/g, "")}`)} /> : null}
@@ -175,18 +176,18 @@ export default function JobScreen() {
             <View style={{ padding: space.lg, paddingBottom: 14, gap: 6 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={type.caption}>{operator ? "You earn" : paid ? "You paid" : "Price"}</Text>
-                  <Text style={[type.title, { fontSize: 26, lineHeight: 31, color: colors.ink, fontVariant: ["tabular-nums"] }]}>{money(jobDisplayPrice(job, operator))}</Text>
+                  <Txt variant="footnote" color="textSecondary">{operator ? "You earn" : paid ? "You paid" : "Price"}</Txt>
+                  <Txt variant="metric">{money(jobDisplayPrice(job, operator))}</Txt>
                 </View>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
                     <Icon name={cash ? "banknote.fill" : "creditcard.fill"} size={15} color={colors.muted} />
-                    <Text style={[type.callout, { fontWeight: "600" }]}>{cash ? "Cash" : "Card"}</Text>
+                    <Txt variant="subheadStrong" color="textSecondary">{cash ? "Cash" : "Card"}</Txt>
                   </View>
                   <Badge label={paid ? "Paid" : held ? "On hold" : released ? "Released" : "Not paid"} tone={paid ? "green" : held ? "blue" : "gray"} />
                 </View>
               </View>
-              <Text style={type.caption} numberOfLines={2}>{paymentHelp}</Text>
+              <Txt variant="footnote" color="textSecondary" numberOfLines={2}>{paymentHelp}</Txt>
             </View>
             <View style={styles.rule} />
             <Detail icon="calendar" label="When" value={terminalOrderDateText(job) || scheduleText(job) || orderLabel(job)} />
@@ -196,8 +197,8 @@ export default function JobScreen() {
             {job.completionPhotoUrl ? (
               <Pressable accessibilityRole="button" accessibilityLabel="View the photo of the finished work" onPress={() => setPhotoOpen(true)} style={({ pressed }) => [styles.detail, pressed && { backgroundColor: colors.surfaceAlt }]}>
                 <Icon name="photo" size={16} color={colors.muted} />
-                <Text style={[type.caption, { width: 52 }]}>Photo</Text>
-                <Text style={[type.body, { flex: 1, fontSize: 15, color: colors.accent, fontWeight: "600" }]}>Finished work</Text>
+                <Txt variant="footnote" color="textSecondary" style={{ width: 52 }}>Photo</Txt>
+                <Txt variant="subheadStrong" color="accentText" style={{ flex: 1 }}>Finished work</Txt>
                 <Image source={{ uri: job.completionPhotoUrl }} style={styles.thumb} contentFit="cover" />
               </Pressable>
             ) : null}
@@ -206,8 +207,8 @@ export default function JobScreen() {
           {/* The customer rates a finished job once; it shows on the shoveler's profile. */}
           {job.status === "completed" && !operator ? <RateJob job={job} name={personName(other)} /> : null}
           {!closed ? (
-            <Pressable accessibilityRole="button" disabled={busy === "cancel"} onPress={confirmCancel} hitSlop={6} style={{ alignSelf: "center", paddingVertical: 4, paddingHorizontal: 12 }}>
-              <Text style={{ color: colors.danger, fontWeight: "700", fontSize: 15 }}>{busy === "cancel" ? "Cancelling…" : "Cancel this order"}</Text>
+            <Pressable accessibilityRole="button" disabled={busy === "cancel"} onPress={confirmCancel} style={({ pressed }) => [styles.cancel, pressed && { opacity: 0.6 }]}>
+              <Txt variant="subheadStrong" color="danger">{busy === "cancel" ? "Cancelling…" : "Cancel this order"}</Txt>
             </Pressable>
           ) : null}
         </View>
@@ -215,12 +216,12 @@ export default function JobScreen() {
 
       {/* The next step sits at the bottom of the screen, under your thumb. */}
       {hasBar ? (
-        <View style={[styles.bar, { paddingBottom: insets.bottom + space.sm }]}>
+        <BottomBar bottomInset={insets.bottom}>
           <Notice text={actionState.error || payState.error} />
           <Notice tone="green" text={actionState.success || payState.success} />
           {barState.actions.length ? <JobActionButtons state={barState} showNotices={false} /> : null}
           {payState.actions.length ? <JobActionButtons state={payState} showNotices={false} /> : null}
-        </View>
+        </BottomBar>
       ) : null}
 
       {/* The finished-work photo, full screen on tap. */}
@@ -236,19 +237,9 @@ export default function JobScreen() {
   );
 }
 
-/** A small round contact button that sits on the same line as the person's name. */
+/** A small round contact button that sits on the same line as the person's name (solid: it's inside a card). */
 function RoundAction({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      hitSlop={4}
-      onPress={() => { void Haptics.selectionAsync(); onPress(); }}
-      style={({ pressed }) => [styles.round, pressed && { opacity: 0.7, transform: [{ scale: 0.95 }] }]}
-    >
-      <Icon name={icon} size={18} color={colors.accent} />
-    </Pressable>
-  );
+  return <IconButton icon={icon} label={label} variant="tinted" size={42} onPress={onPress} />;
 }
 
 function Detail({ icon, label, value, last, onPress }: { icon: IconName; label: string; value: string; last?: boolean; onPress?: () => void }) {
@@ -261,8 +252,8 @@ function Detail({ icon, label, value, last, onPress }: { icon: IconName; label: 
       style={({ pressed }) => [styles.detail, last && { borderBottomWidth: 0 }, pressed && { backgroundColor: colors.surfaceAlt }]}
     >
       <Icon name={icon} size={16} color={colors.muted} />
-      <Text style={[type.caption, { width: 52 }]}>{label}</Text>
-      <Text style={[type.body, { flex: 1, fontSize: 15, lineHeight: 20 }, onPress ? { color: colors.accent, fontWeight: "600" } : null]} numberOfLines={2}>{value}</Text>
+      <Txt variant="footnote" color="textSecondary" style={{ width: 52 }}>{label}</Txt>
+      <Txt variant={onPress ? "subheadStrong" : "subhead"} color={onPress ? "accentText" : "text"} style={{ flex: 1 }} numberOfLines={2}>{value}</Txt>
       {onPress ? <Icon name="chevron.right" size={12} color={colors.muted} /> : null}
     </Pressable>
   );
@@ -270,9 +261,8 @@ function Detail({ icon, label, value, last, onPress }: { icon: IconName; label: 
 
 const styles = StyleSheet.create({
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
-  round: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: colors.accentSoft },
   detail: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: space.lg, paddingVertical: 11, minHeight: 46, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-  thumb: { width: 44, height: 44, borderRadius: radius.sm, backgroundColor: colors.surfaceAlt },
+  thumb: { width: 44, height: 44, borderRadius: radius.sm, borderCurve: "continuous", backgroundColor: colors.surfaceAlt },
+  cancel: { alignSelf: "center", minHeight: 44, justifyContent: "center", paddingHorizontal: space.md },
   viewer: { flex: 1, backgroundColor: "rgba(0,0,0,0.92)", alignItems: "center", justifyContent: "center", gap: space.lg, padding: space.lg },
-  bar: { position: "absolute", left: 0, right: 0, bottom: 0, gap: 10, paddingHorizontal: space.lg, paddingTop: space.md, backgroundColor: "rgba(255,255,255,0.97)", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, borderTopLeftRadius: 24, borderTopRightRadius: 24, ...shadow, shadowOpacity: 0.12, shadowOffset: { width: 0, height: -4 } },
 });

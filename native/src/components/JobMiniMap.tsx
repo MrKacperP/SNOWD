@@ -5,7 +5,8 @@ import type { Job } from "@/lib/types";
 import { useAuth } from "~/context/auth";
 import { api } from "~/lib/api";
 import { distanceText, estimateTrip, sharedOperatorSpot, useOperatorPosition, type Point } from "~/lib/liveLocation";
-import { colors, radius, shadow, stepColor } from "~/lib/theme";
+import { colors, shadow, stepColor } from "~/lib/theme";
+import { fontFamily, GlassSurface, radius as dsRadius, textScaleCap } from "~/design";
 import { ShovelPin, SNOWD_MAP, useMarkerRedraw } from "./MapStyle";
 import { Icon } from "./ui";
 
@@ -105,25 +106,26 @@ export function JobMiniMap({ job, operator, target, onPress, label }: { job: Job
           </Marker>
         ) : null}
       </MapView>
+      {/* Labels floating over the map are the controls layer: glass, with bold text so they stay legible. */}
       {badge ? (
-        <View style={[styles.badge, { left: 10, top: 10 }]}>
+        <GlassSurface style={[styles.badge, { left: 10, top: 10 }]}>
           {sharing ? <View style={styles.liveDot} /> : <Icon name={badge.icon} size={13} color={tone.text} />}
-          <Text style={[styles.badgeText, { color: tone.text }]} numberOfLines={1}>{badge.text}</Text>
-        </View>
+          <Text style={[styles.badgeText, { color: tone.text }]} numberOfLines={1} maxFontSizeMultiplier={textScaleCap.chrome}>{badge.text}</Text>
+        </GlassSurface>
       ) : null}
-      <View style={[styles.badge, { right: 10, bottom: 10 }]}>
+      <GlassSurface style={[styles.badge, { right: 10, bottom: 10 }]}>
         <Icon name="arrow.up.right.square.fill" size={14} color={colors.accent} />
-        <Text style={[styles.badgeText, { color: colors.accent }]}>{label}</Text>
-      </View>
+        <Text style={[styles.badgeText, { color: colors.accent }]} maxFontSizeMultiplier={textScaleCap.chrome}>{label}</Text>
+      </GlassSurface>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { borderRadius: radius.lg, overflow: "hidden" },
+  wrap: { borderRadius: dsRadius.lg, borderCurve: "continuous", overflow: "hidden" },
   car: { width: 30, height: 30, borderRadius: 15, borderWidth: 3, borderColor: "#fff", alignItems: "center", justifyContent: "center", ...shadow, shadowOpacity: 0.25 },
-  badge: { position: "absolute", maxWidth: "88%", flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#fff", paddingHorizontal: 11, paddingVertical: 6, borderRadius: radius.pill, ...shadow },
-  badgeText: { fontWeight: "800", fontSize: 13 },
+  badge: { position: "absolute", maxWidth: "88%", flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 11, paddingVertical: 6 },
+  badgeText: { fontFamily: fontFamily.bold, fontSize: 13 },
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#22c55e" },
 });
 
