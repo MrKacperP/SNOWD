@@ -62,7 +62,7 @@ export default function Login() {
     }
     const token = response.params.id_token;
     signInWithGoogleToken(token)
-      .catch((e) => setError(friendlyAuthError(e)))
+      .catch((e) => setError(friendlyAuthError(e, "google")))
       .finally(() => setBusy(""));
   }, [response, signInWithGoogleToken]);
 
@@ -73,7 +73,7 @@ export default function Login() {
     try {
       await task();
     } catch (e) {
-      setError(friendlyAuthError(e));
+      setError(friendlyAuthError(e, kind));
     } finally {
       setBusy("");
     }
@@ -181,7 +181,7 @@ export default function Login() {
           // Android: the phone's account picker (Google refuses the browser flow there).
           void nativeGoogleSignIn()
             .then((token) => (token ? signInWithGoogleToken(token) : undefined))
-            .catch((e) => setError(friendlyAuthError(e)))
+            .catch((e) => setError(friendlyAuthError(e, "google")))
             .finally(() => setBusy(""));
           return;
         }
