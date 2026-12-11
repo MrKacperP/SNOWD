@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AccessibilityInfo, Platform, useColorScheme } from "react-native";
+import { AccessibilityInfo, Platform, useColorScheme, useWindowDimensions } from "react-native";
 import { Easing, useReducedMotion } from "react-native-reanimated";
 import { darkColors, lightColors, motion, type Bezier, type ColorRoles } from "./tokens";
 
@@ -62,6 +62,19 @@ export function useBoldText() {
   }, []);
   return on;
 }
+
+/**
+ * True at the accessibility text sizes (iOS AX1 and up, where body text is about 1.65× its default
+ * size; the same font scale on Android). Rows stack, side-by-side layouts become one column and
+ * views that need room (maps) default to a list.
+ */
+export function useAccessibilityText() {
+  const { fontScale } = useWindowDimensions();
+  return fontScale >= ACCESSIBILITY_FONT_SCALE;
+}
+
+/** Font scale at which `useAccessibilityText()` turns on. iOS "Larger Text" XXXL is 1.35, AX1 about 1.65. */
+export const ACCESSIBILITY_FONT_SCALE = 1.6;
 
 const bezier = (b: Bezier) => Easing.bezier(b[0], b[1], b[2], b[3]);
 

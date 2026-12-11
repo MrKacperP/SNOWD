@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type GestureResponderEvent, type PressableProps, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { GlassSurface, useGlassForeground, useOnGlass, type GlassAppearance } from "./glass";
-import { useMotion, useTheme } from "./theme";
+import { useAccessibilityText, useMotion, useTheme } from "./theme";
 import { concentric, continuous, elevation as depth, motion, radius, size, space, textScaleCap, typeScale, type ColorRoles, type ElevationLevel, type TypeRole } from "./tokens";
 
 /* The SNOWD primitives. Content primitives are solid; only bars and floating controls are glass. */
@@ -253,6 +253,8 @@ export type ListRowProps = {
 /** One row in a ListGroup: icon tile, title (and subtitle), value, chevron when it opens something. */
 export function ListRow({ title, icon, iconTint, subtitle, value, onPress, destructive, accent, last, trailing }: ListRowProps) {
   const { color } = useTheme();
+  // At the accessibility sizes the value moves under the title (stacked), and nothing is cut off.
+  const stacked = useAccessibilityText();
   const tint = destructive ? color.danger : accent ? color.accentText : iconTint || color.accentText;
   const titleColor = destructive ? color.danger : accent ? color.accentText : color.text;
   return (
@@ -268,21 +270,22 @@ export function ListRow({ title, icon, iconTint, subtitle, value, onPress, destr
           : undefined
       }
       disabled={!onPress}
-      style={({ pressed }) => [styles.row, pressed && { backgroundColor: color.surfaceSecondary }]}
+      style={({ pressed }) => [styles.row, stacked && { alignItems: "flex-start" }, pressed && { backgroundColor: color.surfaceSecondary }]}
     >
       {icon ? (
-        <View style={[styles.rowIcon, continuous, { backgroundColor: destructive ? color.dangerSoft : color.accentSoft }]}>
+        <View style={[styles.rowIcon, continuous, stacked && { marginTop: space.md }, { backgroundColor: destructive ? color.dangerSoft : color.accentSoft }]}>
           <Icon name={icon} size={16} color={tint} />
         </View>
       ) : null}
       <View style={[styles.rowBody, !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.separator }]}>
         <View style={{ flex: 1, gap: 1 }}>
-          <Txt variant="body" style={{ color: titleColor }} numberOfLines={2}>
+          <Txt variant="body" style={{ color: titleColor }} numberOfLines={stacked ? undefined : 2}>
             {title}
           </Txt>
           {subtitle ? <Txt variant="footnote" color="textSecondary">{subtitle}</Txt> : null}
+          {value && stacked ? <Txt variant="callout" color="textSecondary">{value}</Txt> : null}
         </View>
-        {value ? (
+        {value && !stacked ? (
           <Txt variant="callout" color="textSecondary" style={{ maxWidth: "55%", textAlign: "right" }} numberOfLines={1}>
             {value}
           </Txt>
