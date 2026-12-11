@@ -298,7 +298,8 @@ export function Avatar({ uri, name, size = 44 }: { uri?: string; name?: string; 
   if (uri) return <Image source={{ uri }} style={[style, { backgroundColor: colors.surfaceAlt }]} contentFit="cover" transition={150} />;
   return (
     <View style={[style, { backgroundColor: colors.accentSoft, alignItems: "center", justifyContent: "center" }]}>
-      <Text style={{ color: colors.accent, fontWeight: "700", fontSize: size * 0.38 }}>{initials(name)}</Text>
+      {/* The circle keeps its size, so the initials must too, or they spill out at large text sizes. */}
+      <Text style={{ color: colors.accent, fontWeight: "700", fontSize: size * 0.38 }} maxFontSizeMultiplier={1}>{initials(name)}</Text>
     </View>
   );
 }

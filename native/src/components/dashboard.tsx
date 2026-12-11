@@ -15,7 +15,7 @@ import { brand, ds, family, gap, gradient, stepColor, tap } from "~/lib/theme";
 import { useAppTheme } from "~/lib/appearance";
 import { PENGUIN, Skeleton, Snowfall } from "./brand";
 import { useJobActions } from "./JobActions";
-import { IconButton, ListGroup, ListRow, radius } from "~/design";
+import { IconButton, ListGroup, ListRow, radius, textScaleCap } from "~/design";
 import { BigButton, ScalePress, Surface } from "./kit";
 import { ORDER_STEPS, ProgressBar, stepIndex } from "./OrderProgress";
 import { Pulse, timeLeft } from "./PendingPost";
@@ -200,8 +200,9 @@ export function ActiveJobCard({ job, uid, other, onFinished, celebrate, onDismis
         </View>
         {/* With very large text the amount moves under the name, so neither gets cut off. */}
         <View style={[styles.nameRow, large && { flexDirection: "column", alignItems: "flex-start", gap: 0 }]}>
-          <Text style={[styles.name, large && { flex: 0 }]} numberOfLines={large ? undefined : 1}>{name}</Text>
-          <Text style={styles.amount}>{amount}</Text>
+          {/* 22pt display type: capped like other display text, so a long word still fits the card. */}
+          <Text style={[styles.name, large && { flex: 0 }]} numberOfLines={large ? undefined : 1} maxFontSizeMultiplier={textScaleCap.display}>{name}</Text>
+          <Text style={styles.amount} maxFontSizeMultiplier={textScaleCap.display}>{amount}</Text>
         </View>
         <Text style={styles.detail} numberOfLines={large ? undefined : 1}>{detail}</Text>
         <View style={{ marginTop: 6 }}>
@@ -314,8 +315,8 @@ export function ActivePostCard({ post, onChanged }: { post: MyPost; onChanged?: 
           <Icon name="chevron.right" size={13} color={ds.ink3} weight="bold" />
         </View>
         <View style={[styles.nameRow, large && { flexDirection: "column", alignItems: "flex-start", gap: 0 }]}>
-          <Text style={[styles.name, large && { flex: 0 }]} numberOfLines={large ? undefined : 1}>Waiting for a shoveler</Text>
-          <Text style={styles.amount}>{money(post.price)}</Text>
+          <Text style={[styles.name, large && { flex: 0 }]} numberOfLines={large ? undefined : 1} maxFontSizeMultiplier={textScaleCap.display}>Waiting for a shoveler</Text>
+          <Text style={styles.amount} maxFontSizeMultiplier={textScaleCap.display}>{money(post.price)}</Text>
         </View>
         <Text style={styles.detail} numberOfLines={large ? undefined : 1}>{services} · {detail}</Text>
         <Text style={styles.detail} numberOfLines={1}>{waiting}</Text>
