@@ -14,7 +14,8 @@ import { useJobs } from "~/lib/data";
 import { useLiveHeaderTone } from "~/lib/headerTone";
 import { db } from "~/lib/firebase";
 import { chooseUpload, uploadFile } from "~/lib/uploads";
-import { brand, colors, radius, shadow, space, stepColor, type } from "~/lib/theme";
+import { brand, colors, space, stepColor } from "~/lib/theme";
+import { elevation, PressableScale, radius as dsRadius, Txt, typeScale } from "~/design";
 import { idState } from "~/lib/verification";
 
 /** The year an account was made; Firestore hands back either a Date or a Timestamp. */
@@ -120,7 +121,7 @@ export default function Profile() {
                         {stat.star ? <Icon name="star.fill" size={15} color="#f5b301" /> : null}
                         <Text style={styles.statValue}>{stat.value}</Text>
                       </View>
-                      <Text style={type.caption}>{stat.label}</Text>
+                      <Txt variant="footnote" color="textSecondary">{stat.label}</Txt>
                     </View>
                   ))}
                 </View>
@@ -157,13 +158,13 @@ export default function Profile() {
 
             {/* One next step at a time, most important first. */}
             {nudge ? (
-              <Pressable accessibilityRole="button" accessibilityLabel={`${nudge.title}. Open`} onPress={() => go(nudge.path)} style={({ pressed }) => [styles.nudge, pressed && { opacity: 0.85 }]}>
+              <PressableScale depthScale={0.985} accessibilityLabel={`${nudge.title}. ${nudge.caption} Open`} onPress={() => go(nudge.path)} style={styles.nudge}>
                 <View style={[styles.nudgeIcon, { backgroundColor: nudge.soft }]}>
                   <Icon name={nudge.icon} size={20} color={nudge.color} />
                 </View>
                 <View style={{ flex: 1, gap: 2 }}>
-                  <Text style={type.headline}>{nudge.title}</Text>
-                  <Text style={type.caption}>{nudge.caption}</Text>
+                  <Txt variant="headline">{nudge.title}</Txt>
+                  <Txt variant="footnote" color="textSecondary">{nudge.caption}</Txt>
                   {nudge.progress !== undefined ? (
                     <View style={styles.progress}>
                       <View style={{ width: `${nudge.progress}%`, height: "100%", backgroundColor: colors.accent }} />
@@ -171,14 +172,14 @@ export default function Profile() {
                   ) : null}
                 </View>
                 <Icon name="chevron.right" size={13} color={colors.faint} />
-              </Pressable>
+              </PressableScale>
             ) : null}
 
             {/* Your details at a glance; Edit (or any row) opens the screen that changes them. */}
             <SectionTitle
               action={
-                <Pressable accessibilityRole="button" accessibilityLabel="Edit personal details" hitSlop={10} onPress={() => go("/settings/account")}>
-                  <Text style={styles.edit}>Edit</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel="Edit personal details" hitSlop={10} onPress={() => go("/settings/account")} style={styles.editButton}>
+                  <Txt variant="subheadStrong" color="accentText">Edit</Txt>
                 </Pressable>
               }
             >
@@ -229,7 +230,7 @@ export default function Profile() {
               <Row icon="rectangle.portrait.and.arrow.right" label="Sign out" tint={colors.accent} onPress={() => Alert.alert("Sign out?", "You can sign back in any time. Your orders and messages are kept.", [{ text: "Cancel", style: "cancel" }, { text: "Sign out", onPress: () => void signOut() }])} />
               <Row icon="trash.fill" label="Delete account" tint={colors.danger} onPress={() => go("/settings/delete")} last />
             </Group>
-            <Text style={[type.caption, { textAlign: "center" }]}>SNOWD {Constants.expoConfig?.version}</Text>
+            <Txt variant="footnote" color="textTertiary" style={{ textAlign: "center" }}>SNOWD {Constants.expoConfig?.version}</Txt>
           </View>
         </Screen>
       </SwipeTabs>
@@ -240,14 +241,14 @@ export default function Profile() {
 const styles = StyleSheet.create({
   photoRing: { borderWidth: 4, borderColor: "rgba(255,255,255,0.95)", borderRadius: 60 },
   camera: { position: "absolute", right: 2, bottom: 2, width: 32, height: 32, borderRadius: 16, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "#fff" },
-  name: { flexShrink: 1, textAlign: "center", fontSize: 24, lineHeight: 27, fontWeight: "800", color: "#fff" },
-  meta: { fontSize: 15, lineHeight: 20, color: brand.onBlueSoft },
-  nudge: { flexDirection: "row", alignItems: "center", gap: space.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, ...shadow, shadowOpacity: 0.05 },
-  stats: { flexDirection: "row", backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: space.md, ...shadow, shadowOpacity: 0.08 },
+  name: { flexShrink: 1, textAlign: "center", ...typeScale.title2, fontSize: 24, lineHeight: 29, color: "#fff" },
+  meta: { ...typeScale.subhead, color: brand.onBlueSoft },
+  nudge: { flexDirection: "row", alignItems: "center", gap: space.md, backgroundColor: colors.surface, borderRadius: dsRadius.lg, borderCurve: "continuous", padding: space.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, ...elevation.level1 },
+  stats: { flexDirection: "row", backgroundColor: colors.surface, borderRadius: dsRadius.lg, borderCurve: "continuous", paddingVertical: space.md, ...elevation.level2 },
   stat: { flex: 1, alignItems: "center", gap: 2 },
   statDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.border },
-  statValue: { fontSize: 20, lineHeight: 24, fontWeight: "800", color: colors.ink },
+  statValue: { ...typeScale.metricSmall, color: colors.ink },
   progress: { height: 6, borderRadius: 3, backgroundColor: colors.surfaceAlt, overflow: "hidden", marginTop: 6 },
-  edit: { fontSize: 15, fontWeight: "600", color: colors.accent },
-  nudgeIcon: { width: 44, height: 44, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  editButton: { minHeight: 44, justifyContent: "center", marginVertical: -8 },
+  nudgeIcon: { width: 44, height: 44, borderRadius: dsRadius.sm, borderCurve: "continuous", alignItems: "center", justifyContent: "center" },
 });
