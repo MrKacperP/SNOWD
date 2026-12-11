@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import MapView, { Circle, Marker, Polyline } from "react-native-maps";
 import type { Job } from "@/lib/types";
 import { useAuth } from "~/context/auth";
@@ -20,6 +20,7 @@ import { Icon } from "./ui";
  */
 export function JobMiniMap({ job, operator, target, onPress, label }: { job: Job; operator: boolean; target: Point; onPress: () => void; label: string }) {
   const { profile } = useAuth();
+  const { fontScale } = useWindowDimensions();
   const live = useOperatorPosition();
   const map = useRef<MapView>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -83,8 +84,11 @@ export function JobMiniMap({ job, operator, target, onPress, label }: { job: Job
     return null;
   }, [job.status, confirmed, minutes, trip, operator]);
 
+  // The status label wraps rather than truncating, so the map grows with the text size to keep
+  // room for a two-line label above the "open" label (both are capped at the chrome cap).
+  const grow = Math.max(0, Math.min(fontScale, textScaleCap.chrome) - 1);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${badge?.text || "Map"}. ${label}`} onPress={onPress} style={[styles.wrap, { height: from ? 132 : 104 }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${badge?.text || "Map"}. ${label}`} onPress={onPress} style={[styles.wrap, { height: (from ? 132 : 104) + Math.round(grow * 90) }]}>
       <MapView ref={map} {...SNOWD_MAP} pointerEvents="none" style={{ flex: 1 }} initialRegion={{ ...target, latitudeDelta: 0.012, longitudeDelta: 0.012 }} scrollEnabled={false} zoomEnabled={false} pitchEnabled={false} rotateEnabled={false}>
         {operator && from ? (
           route?.points.length ? (
@@ -108,12 +112,12 @@ export function JobMiniMap({ job, operator, target, onPress, label }: { job: Job
       </MapView>
       {/* Labels floating over the map are the controls layer: glass, with bold text so they stay legible. */}
       {badge ? (
-        <GlassSurface style={[styles.badge, { left: 10, top: 10 }]}>
+        <GlassSurface radius={dsRadius.sm} style={[styles.badge, { left: 10, top: 10 }]}>
           {sharing ? <View style={styles.liveDot} /> : <Icon name={badge.icon} size={13} color={tone.text} />}
-          <Text style={[styles.badgeText, { color: tone.text }]} numberOfLines={1} maxFontSizeMultiplier={textScaleCap.chrome}>{badge.text}</Text>
+          <Text style={[styles.badgeText, { color: tone.text }]} maxFontSizeMultiplier={textScaleCap.chrome}>{badge.text}</Text>
         </GlassSurface>
       ) : null}
-      <GlassSurface style={[styles.badge, { right: 10, bottom: 10 }]}>
+      <GlassSurface radius={dsRadius.sm} style={[styles.badge, { right: 10, bottom: 10 }]}>
         <Icon name="arrow.up.right.square.fill" size={14} color={colors.accent} />
         <Text style={[styles.badgeText, { color: colors.accent }]} maxFontSizeMultiplier={textScaleCap.chrome}>{label}</Text>
       </GlassSurface>
@@ -125,7 +129,8 @@ const styles = StyleSheet.create({
   wrap: { borderRadius: dsRadius.lg, borderCurve: "continuous", overflow: "hidden" },
   car: { width: 30, height: 30, borderRadius: 15, borderWidth: 3, borderColor: "#fff", alignItems: "center", justifyContent: "center", ...shadow, shadowOpacity: 0.25 },
   badge: { position: "absolute", maxWidth: "88%", flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 11, paddingVertical: 6 },
-  badgeText: { fontFamily: fontFamily.bold, fontSize: 13 },
+  // flexShrink lets a long status ("Arriving in about 25 min · 3.4 km") wrap inside the badge.
+  badgeText: { flexShrink: 1, fontFamily: fontFamily.bold, fontSize: 13, lineHeight: 17 },
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#22c55e" },
 });
 
