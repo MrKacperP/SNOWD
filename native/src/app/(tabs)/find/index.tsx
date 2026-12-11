@@ -16,16 +16,19 @@ import { useAuth, type Profile } from "~/context/auth";
 import { money } from "~/lib/format";
 import { quoteFor, useOperators, type NearbyOperator } from "~/lib/operators";
 import { colors, shadow, space, type } from "~/lib/theme";
-import { Chip, elevation, fontFamily, GlassSurface, PressableScale, radius, Segmented, Surface, Txt, typeScale, useTheme } from "~/design";
+import { Chip, elevation, fontFamily, GlassSurface, PressableScale, radius, Segmented, Surface, textScaleCap, Txt, typeScale, useTheme } from "~/design";
+import { useLargeText } from "~/components/dashboard";
 
 
 const CARD_WIDTH = Dimensions.get("window").width - 56;
+const cardCap = textScaleCap.display;
 const TORONTO = { latitude: 43.6532, longitude: -79.3832 };
 
 export default function Find() {
   const { policy } = useMarketplacePolicy(API_URL);
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { large } = useLargeText();
   const { profile } = useAuth();
   const { color } = useTheme();
   const { operators, loading, error, reload } = useOperators(profile);
@@ -67,8 +70,9 @@ export default function Find() {
     <>
       <View style={styles.titleBar}>
         <Icon name="magnifyingglass" size={16} color={color.textSecondary} />
-        <Txt accessibilityRole="header" variant="headline" style={{ flex: 1 }} numberOfLines={1}>Shovelers near {profile?.city || "you"}</Txt>
-        <Txt variant="footnote" color="textSecondary">{loading ? "…" : `${shown.length} found`}</Txt>
+        {/* Chrome on the glass panel: one line each, so they grow only to the chrome cap. */}
+        <Txt accessibilityRole="header" variant="headline" style={{ flex: 1 }} numberOfLines={1} maxFontSizeMultiplier={textScaleCap.chrome}>Shovelers near {profile?.city || "you"}</Txt>
+        <Txt variant="footnote" color="textSecondary" maxFontSizeMultiplier={textScaleCap.chrome}>{loading ? "…" : `${shown.length} found`}</Txt>
       </View>
       <Segmented
         value={mode}
@@ -98,7 +102,7 @@ export default function Find() {
           typeof op.lat === "number" && typeof op.lng === "number" ? (
             <Marker key={op.uid} coordinate={{ latitude: op.lat, longitude: op.lng }} onPress={() => focus(i)} tracksViewChanges={false} accessibilityLabel={`${op.businessName || op.displayName}, ${money(quoteFor(op, profile).cash)}`}>
               <View style={[styles.pricePin, i === selected && { backgroundColor: color.accent, borderColor: color.accent }]}>
-                <Text style={[typeScale.subheadStrong, { color: i === selected ? color.textOnAccent : color.text }]}>{money(quoteFor(op, profile).cash).replace(".00", "")}</Text>
+                <Text style={[typeScale.subheadStrong, { color: i === selected ? color.textOnAccent : color.text }]} maxFontSizeMultiplier={textScaleCap.chrome}>{money(quoteFor(op, profile).cash).replace(".00", "")}</Text>
               </View>
             </Marker>
           ) : null,
@@ -156,7 +160,7 @@ export default function Find() {
           <Pressable accessibilityRole="button" accessibilityLabel="Show all as a list" onPress={() => switchMode("list")} style={styles.handleWrap}>
             <GlassSurface interactive style={styles.handle}>
               <View style={[styles.grabber, { backgroundColor: color.borderStrong }]} />
-              <Txt variant="footnote" style={{ fontFamily: fontFamily.semibold }}>Swipe up for list</Txt>
+              <Txt variant="footnote" style={{ fontFamily: fontFamily.semibold }} maxFontSizeMultiplier={textScaleCap.chrome}>Swipe up for list</Txt>
             </GlassSurface>
           </Pressable>
         </GestureDetector>
@@ -194,29 +198,33 @@ export default function Find() {
                   onPress={() => router.push(`/operator/${item.uid}`)}
                   style={[styles.card, { width: CARD_WIDTH, backgroundColor: color.surface }]}
                 >
-                  <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
-                    <Avatar uri={item.logoUrl || item.avatar} name={item.businessName || item.displayName} size={50} />
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={type.headline} numberOfLines={1}>{item.businessName || item.displayName}</Text>
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                        <Icon name="star.fill" size={13} color={colors.sun} />
-                        <Text style={type.caption}>
-                          {item.reviewCount ? `${item.rating.toFixed(1)} (${item.reviewCount})` : "New"}
-                          {item.distanceKm != null ? ` · ${item.distanceKm.toFixed(1)} km` : ""}
-                          {item.isStudent ? " · Student" : ""}
-                        </Text>
+                  {/* A compact preview floating over the map, so its text grows only to the display cap (the list
+                      view shows the same details uncapped). With large text the price moves under the name. */}
+                  <View style={[{ flexDirection: "row", gap: 12, alignItems: "center" }, large && { flexDirection: "column", alignItems: "stretch" }]}>
+                    <View style={{ flexDirection: "row", gap: 12, alignItems: "center", flex: large ? undefined : 1 }}>
+                      <Avatar uri={item.logoUrl || item.avatar} name={item.businessName || item.displayName} size={50} />
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text style={type.headline} numberOfLines={large ? 2 : 1} maxFontSizeMultiplier={cardCap}>{item.businessName || item.displayName}</Text>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                          <Icon name="star.fill" size={13} color={colors.sun} />
+                          <Text style={[type.caption, { flexShrink: 1 }]} maxFontSizeMultiplier={cardCap}>
+                            {item.reviewCount ? `${item.rating.toFixed(1)} (${item.reviewCount})` : "New"}
+                            {item.distanceKm != null ? ` · ${item.distanceKm.toFixed(1)} km` : ""}
+                            {item.isStudent ? " · Student" : ""}
+                          </Text>
+                        </View>
                       </View>
                     </View>
-                    <View style={{ alignItems: "flex-end" }}>
-                      <Text style={type.title}>{money(quote.cash)}</Text>
-                      <Text style={type.caption}>{quote.card ? "cash or card" : "cash only"}</Text>
+                    <View style={{ alignItems: large ? "flex-start" : "flex-end" }}>
+                      <Text style={type.title} maxFontSizeMultiplier={cardCap}>{money(quote.cash)}</Text>
+                      <Text style={type.caption} maxFontSizeMultiplier={cardCap}>{quote.card ? "cash or card" : "cash only"}</Text>
                     </View>
                   </View>
                   <View style={{ flexDirection: "row", gap: 10 }}>
                     <Button title="View profile" variant="secondary" small style={{ flex: 1 }} onPress={() => router.push(`/operator/${item.uid}`)} />
                     <Button title="Request" icon="paperplane.fill" small style={{ flex: 1 }} disabled={!item.servesYou} onPress={() => router.push(`/book/${item.uid}`)} />
                   </View>
-                  {!item.servesYou ? <Text style={[type.caption, { textAlign: "center" }]}>Doesn’t serve your address</Text> : null}
+                  {!item.servesYou ? <Text style={[type.caption, { textAlign: "center" }]} maxFontSizeMultiplier={cardCap}>Doesn’t serve your address</Text> : null}
                 </PressableScale>
               );
             }}
