@@ -171,9 +171,14 @@ export function useAuth() {
   return value;
 }
 
-export function friendlyAuthError(error: unknown) {
+export function friendlyAuthError(error: unknown, method: "email" | "apple" | "google" = "email") {
   const code = (error as { code?: string })?.code || "";
   if (code === "ERR_REQUEST_CANCELED") return "";
+  // A rejected Apple or Google token is not a password problem, so don't blame the password.
+  if (method !== "email" && (code.includes("invalid-credential") || code.includes("operation-not-allowed")))
+    return `${method === "apple" ? "Apple" : "Google"} sign-in didn’t go through. Please try again, or continue with your email.`;
+  if (code.includes("account-exists-with-different-credential"))
+    return "An account already uses this email with another sign-in method. Sign in that way instead.";
   if (code.includes("invalid-credential") || code.includes("wrong-password") || code.includes("user-not-found"))
     return "That email and password don’t match. Try again or reset your password.";
   if (code.includes("email-already-in-use")) return "An account already uses this email. Sign in instead.";
