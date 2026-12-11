@@ -7,6 +7,7 @@ import { Badge, Button, Card, Icon, Notice, Screen } from "~/components/ui";
 import { useAuth } from "~/context/auth";
 import { idState, useVerificationUpload } from "~/lib/verification";
 import { colors, radius, space, type } from "~/lib/theme";
+import { textScaleCap, useAccessibilityText } from "~/design";
 
 const isPdf = (url: string) => /\.pdf|application%2Fpdf/i.test(url);
 
@@ -14,6 +15,8 @@ const isPdf = (url: string) => /\.pdf|application%2Fpdf/i.test(url);
 /** Government ID and student transcript uploads — the website's Settings → Verification. */
 export default function VerificationSettings() {
   const { profile } = useAuth();
+  // At the accessibility sizes the status badge drops under the card title instead of squeezing it.
+  const stacked = useAccessibilityText();
   const operator = profile?.role === "operator";
   const state = idState(profile);
   const { busy, error, failed, uploadId, uploadTranscript } = useVerificationUpload();
@@ -48,9 +51,9 @@ export default function VerificationSettings() {
         ) : null}
 
         <Card>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+          <View style={[{ flexDirection: "row", alignItems: "center", gap: 10 }, stacked && { flexWrap: "wrap" }]}>
             <Icon name="person.text.rectangle.fill" size={20} color={colors.accent} />
-            <Text style={[type.headline, { flex: 1 }]}>ID verification</Text>
+            <Text style={[type.headline, stacked ? { flexShrink: 1 } : { flex: 1 }]} maxFontSizeMultiplier={textScaleCap.display}>ID verification</Text>
             {idBadge}
           </View>
           <Text style={type.callout}>A photo of your driver’s licence, passport or other government ID. It’s only used to verify your address and identity{operator ? ", and is needed before customers can book you" : ""}.</Text>

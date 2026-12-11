@@ -8,6 +8,7 @@ import { api } from "~/lib/api";
 import { applePayAvailable } from "~/lib/orders";
 import { idState } from "~/lib/verification";
 import { colors, space, type } from "~/lib/theme";
+import { textScaleCap, useAccessibilityText } from "~/design";
 
 type StripeStatus = {
   configured?: boolean;
@@ -23,6 +24,8 @@ type SavedCard = { brand: string; last4: string; expMonth: number; expYear: numb
 /** Payment methods for customers and the Stripe payout connection for shovelers — the website's Settings → Payment. */
 export default function PaymentSettings() {
   const router = useRouter();
+  // At the accessibility sizes the status badge drops under the card title instead of squeezing it.
+  const stacked = useAccessibilityText();
   const { user, profile } = useAuth();
   const operator = profile?.role === "operator";
   const accountId = profile?.stripeConnectAccountId;
@@ -91,9 +94,9 @@ export default function PaymentSettings() {
         {operator ? (
           <>
             <Card>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+              <View style={[{ flexDirection: "row", alignItems: "center", gap: 10 }, stacked && { flexWrap: "wrap" }]}>
                 <Icon name="building.columns.fill" size={20} color={colors.accent} />
-                <Text style={[type.headline, { flex: 1 }]}>Stripe Connect</Text>
+                <Text style={[type.headline, stacked ? { flexShrink: 1 } : { flex: 1 }]} maxFontSizeMultiplier={textScaleCap.display}>Stripe Connect</Text>
                 <Badge label={status?.fullyReady ? "Connected" : status?.detailsSubmitted ? "In review" : accountId ? "Setup needed" : "Not connected"} tone={status?.fullyReady ? "green" : status?.detailsSubmitted ? "orange" : "gray"} />
               </View>
               <Text style={type.callout}>{`Set up Stripe to accept ${applePayAvailable ? "card and Apple Pay" : "card"} payments and get paid to your Canadian bank account. You can take cash jobs without it.`}</Text>
