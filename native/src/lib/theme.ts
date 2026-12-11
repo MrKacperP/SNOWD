@@ -1,31 +1,39 @@
 import { Platform } from "react-native";
-// Brand tokens mirror the website's globals.css so both apps feel like one product.
+import { fontFamily, lightColors as role, palette } from "~/design/tokens";
+
+/*
+ * LEGACY TOKENS. The design system now lives in src/design (tokens.ts is the single source of
+ * truth; see native/DESIGN-SYSTEM.md). These names remain so screens that haven't moved over yet
+ * keep working, and their colours now come from the design tokens. New code: import from "~/design".
+ */
+
+/** @deprecated Use `useTheme().color` from "~/design". */
 export const colors = {
-  ink: "#112b3b",
-  text: "#112b3b",
-  muted: "#526873",
-  // Darkened from #8a9aa3 so small labels and placeholders reach 4.5:1 on white.
-  faint: "#64757f",
-  bg: "#f6f8fb",
-  surface: "#ffffff",
-  surfaceAlt: "#f0f4f8",
-  border: "#e3e9ef",
-  // Outlines of things you tap or type in, which need to be easier to see than dividers.
-  borderStrong: "#c3ced6",
-  accent: "#2350ff",
-  accentDark: "#1a3fd6",
-  accentSoft: "#eef2ff",
-  sun: "#ff8b45",
-  sunSoft: "#fff0e6",
-  sunText: "#b3500e",
-  sunBorder: "#ffd9bf",
-  mint: "#18765a",
-  mintSoft: "#e6f4ef",
-  accentBorder: "#d6defe",
-  danger: "#dc2626",
-  dangerSoft: "#fdecec",
-  bubbleMine: "#2350ff",
-  bubbleTheirs: "#ffffff",
+  ink: role.text,
+  text: role.text,
+  muted: role.textSecondary,
+  // 4.8:1 on the page and on grey wells, so small labels and placeholders stay readable.
+  faint: role.textTertiary,
+  bg: role.background,
+  surface: role.surface,
+  surfaceAlt: role.surfaceSecondary,
+  border: role.separator,
+  // Outlines of things you tap or type in: 3:1 against white, as WCAG asks of control boundaries.
+  borderStrong: role.borderStrong,
+  accent: role.accent,
+  accentDark: role.accentPressed,
+  accentSoft: role.accentSoft,
+  sun: role.highlight,
+  sunSoft: role.highlightSoft,
+  sunText: role.highlightText,
+  sunBorder: palette.beak200,
+  mint: role.success,
+  mintSoft: role.successSoft,
+  accentBorder: role.accentBorder,
+  danger: role.danger,
+  dangerSoft: role.dangerSoft,
+  bubbleMine: role.accent,
+  bubbleTheirs: role.surface,
 };
 
 export const radius = { sm: 10, md: 14, lg: 20, xl: 28, pill: 999 };
@@ -99,8 +107,9 @@ export const brand = {
   liveSoft: "#e3f7ec",
   paused: "#55657a",
   pausedSoft: "#eef1f5",
-  gold: "#b25e00",
-  goldSoft: "#fff3df",
+  /** Warning text: 5.4:1 on goldSoft (was #b25e00, 4.3:1). */
+  gold: role.warning,
+  goldSoft: role.warningSoft,
 };
 
 /** An eased (smoothstep) fade from clear to `hex` (#rrggbb), so a coloured band melts into the page with no edge. */
@@ -165,7 +174,7 @@ export const statusTone = {
   info: { fg: brand.electric, bg: brand.ice, icon: "info.circle.fill" },
   success: { fg: brand.live, bg: brand.liveSoft, icon: "checkmark.circle.fill" },
   warning: { fg: brand.gold, bg: brand.goldSoft, icon: "exclamationmark.circle.fill" },
-  danger: { fg: "#b42318", bg: "#fdecea", icon: "exclamationmark.triangle.fill" },
+  danger: { fg: role.danger, bg: role.dangerSoft, icon: "exclamationmark.triangle.fill" },
   neutral: { fg: brand.paused, bg: brand.pausedSoft, icon: "pause.circle.fill" },
 } as const;
 
@@ -173,12 +182,12 @@ export const statusTone = {
 
 /** Font families: Space Grotesk for headings, Instrument Sans for everything else (loaded in app/_layout). */
 export const family = {
-  heading: "SpaceGrotesk_700Bold",
-  headingSemi: "SpaceGrotesk_600SemiBold",
-  body: "InstrumentSans_400Regular",
-  bodyMedium: "InstrumentSans_500Medium",
-  bodySemi: "InstrumentSans_600SemiBold",
-  bodyBold: "InstrumentSans_700Bold",
+  heading: fontFamily.display,
+  headingSemi: fontFamily.displaySemi,
+  body: fontFamily.regular,
+  bodyMedium: fontFamily.medium,
+  bodySemi: fontFamily.semibold,
+  bodyBold: fontFamily.bold,
 };
 
 /** The website's tokens (--ink, --accent, --border, --surface-shadow…), for the app. */
