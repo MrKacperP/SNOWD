@@ -18,7 +18,7 @@ export const colors = {
   surface: role.surface,
   surfaceAlt: role.surfaceSecondary,
   border: role.separator,
-  // Outlines of things you tap or type in: 3:1 against white, as WCAG asks of control boundaries.
+  // Outlines of things you tap or type in: 3:1 against white and the page, as WCAG asks of control boundaries.
   borderStrong: role.borderStrong,
   accent: role.accent,
   accentDark: role.accentPressed,

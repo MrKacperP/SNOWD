@@ -33,7 +33,7 @@ The brand comes from the logo: **SNOWD blue** (the wordmark and app icon; `accen
 | `textTertiary` | Captions, placeholders, metadata | #5c6d77 | 5.4:1 surface, 5.1:1 background, 4.9:1 surfaceSecondary |
 | `accent` / `textOnAccent` | Primary buttons, selected chips | #2350ff / #fff | 5.7:1 |
 | `accentText` | Links, "Edit", tinted icons | #2350ff | 5.7:1 on surface, 5.1:1 on accentSoft |
-| `borderStrong` | Outlines that identify a control (fields, chips, day tiles) | #8596a1 | 3.05:1 on surface (WCAG 1.4.11) |
+| `borderStrong` | Outlines that identify a control (fields, chips, day tiles) | #7e8f99 | 3.35:1 on surface, 3.15:1 on background, 3.03:1 on surfaceSecondary (WCAG 1.4.11) |
 | `separator`, `border` | Hairlines and card outlines (decorative) | #e3e9ef, #d8e2e6 | not relied on |
 | `success` on `successSoft` | Done, paid | #18765a | 4.9:1 |
 | `warning` on `warningSoft` | Needs attention | #9a5100 | 5.4:1 (was #b25e00, 4.3:1) |

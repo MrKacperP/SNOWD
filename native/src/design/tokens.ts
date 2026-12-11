@@ -32,7 +32,7 @@ export const palette = {
   ink700: "#294653",
   ink500: "#526873",
   ink450: "#5c6d77",
-  ink300: "#8596a1",
+  ink300: "#7e8f99",
   ink200: "#c3ced6",
   ink150: "#d8e2e6",
   ink100: "#e3e9ef",
@@ -67,7 +67,8 @@ export const palette = {
 /**
  * What a colour is *for*. Every text role reaches 4.5:1 on `background`, `surface` and
  * `surfaceSecondary`; `borderStrong` (outlines of things you type in or tap) reaches 3:1 on
- * `surface`. Ratios are listed in DESIGN-SYSTEM.md.
+ * `surface`, `background`, `surfaceSecondary` and `chrome`, since chips, fields and day tiles sit
+ * straight on the page as often as on a card. Ratios are listed in DESIGN-SYSTEM.md.
  */
 export type ColorRoles = {
   /** The page behind everything. */
