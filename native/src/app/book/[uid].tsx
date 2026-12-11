@@ -10,7 +10,7 @@ import { formatServiceAddress, profileLocation, type ServiceLocation } from "@/l
 import { SERVICE_LABELS, SHOVELING_SERVICES, type ClientProfile, type OperatorProfile, type ServiceType } from "@/lib/types";
 import { useLargeText } from "~/components/dashboard";
 import { Avatar, Button, Chip, Icon, Loading, Notice } from "~/components/ui";
-import { BottomBar, ChipStrip, fontFamily, radius, selectedStyle, SheetHeader, Surface, textScaleCap, Txt, typeScale, useTheme } from "~/design";
+import { BottomBar, ChipStrip, fontFamily, radius, selectedStyle, SheetHeader, Surface, textScaleCap, Txt, typeScale, useAccessibilityText, useTheme } from "~/design";
 import type { SymbolViewProps } from "expo-symbols";
 import { useAuth } from "~/context/auth";
 import { api, requestId, API_URL } from "~/lib/api";
@@ -45,6 +45,8 @@ export default function Book() {
   const insets = useSafeAreaInsets();
   // With very large text, who and where wrap in full: they're what the person is confirming.
   const { large } = useLargeText();
+  // At the accessibility sizes the paired choice tiles (When, Payment) sit one above the other.
+  const stackTiles = useAccessibilityText();
   const { profile } = useAuth();
   const { color } = useTheme();
   const { quote: currentQuote, pricingReady, pricingError, refreshPricing } = useMarketplacePolicy(API_URL);
@@ -145,7 +147,7 @@ export default function Book() {
         <Surface elevation="level0" style={{ flexDirection: "row", alignItems: "center", gap: space.md, paddingVertical: space.md }}>
           <Avatar uri={operator.logoUrl || operator.avatar} name={name} size={44} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Txt variant="footnote" color="textSecondary">You’re requesting</Txt>
+            <Txt variant="footnote" color="textSecondary" maxFontSizeMultiplier={textScaleCap.display}>You’re requesting</Txt>
             <Txt variant="title3" numberOfLines={large ? undefined : 1} maxFontSizeMultiplier={textScaleCap.display}>{name}</Txt>
           </View>
         </Surface>
@@ -176,7 +178,7 @@ export default function Book() {
         </Part>
 
         <Part title="When">
-          <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap: space.sm }}>
+          <View accessibilityRole="radiogroup" style={{ flexDirection: stackTiles ? "column" : "row", gap: space.sm }}>
             <Tile icon="bolt.fill" title="ASAP" body="Next available" selected={asap} onPress={() => setAsap(true)} />
             <Tile icon="calendar" title="Schedule" body={!asap && hour != null ? `${dayName(day)}, ${hourName(hour)}` : "Pick a day"} selected={!asap} onPress={() => setAsap(false)} />
           </View>
@@ -192,8 +194,8 @@ export default function Book() {
                     onPress={() => { setDay(i); setHour(null); }}
                     style={{ minWidth: 56, minHeight: 56, paddingVertical: 6, borderRadius: radius.md, borderCurve: "continuous", alignItems: "center", justifyContent: "center", borderWidth: 1, ...(day === i ? selectedStyle(color) : { backgroundColor: color.surface, borderColor: color.borderStrong }) }}
                   >
-                    <Text style={[typeScale.footnote, { color: day === i ? color.accentText : color.textSecondary }]}>{i === 0 ? "Today" : d.toLocaleDateString("en-CA", { weekday: "short" })}</Text>
-                    <Text style={[typeScale.title3, { color: day === i ? color.accentText : color.text }]}>{d.getDate()}</Text>
+                    <Text style={[typeScale.footnote, { color: day === i ? color.accentText : color.textSecondary }]} maxFontSizeMultiplier={textScaleCap.display}>{i === 0 ? "Today" : d.toLocaleDateString("en-CA", { weekday: "short" })}</Text>
+                    <Text style={[typeScale.title3, { color: day === i ? color.accentText : color.text }]} maxFontSizeMultiplier={textScaleCap.display}>{d.getDate()}</Text>
                   </Pressable>
                 ))}
               </ChipStrip>
@@ -221,7 +223,7 @@ export default function Book() {
               </View>
             </View>
           ) : (
-            <View accessibilityRole="radiogroup" style={{ flexDirection: "row", gap: space.sm }}>
+            <View accessibilityRole="radiogroup" style={{ flexDirection: stackTiles ? "column" : "row", gap: space.sm }}>
               <Tile icon="creditcard.fill" title="Card" body={money(cardPrice)} selected={method === "credit"} onPress={() => setMethod("credit")} />
               <Tile icon="banknote.fill" title="Cash" body={money(quote.cash)} selected={method === "cash"} onPress={() => setMethod("cash")} />
             </View>
@@ -283,8 +285,9 @@ function Part({ title, hint, children }: { title: string; hint?: string; childre
   return (
     <View style={{ gap: space.sm }}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", columnGap: space.sm, paddingHorizontal: space.xs }}>
-        <Txt accessibilityRole="header" variant="overline" color="textSecondary">{title}</Txt>
-        {hint ? <Txt variant="footnote" color="textSecondary">{hint}</Txt> : null}
+        {/* Section labels stop at the display cap, like SectionHeader, so they never outgrow the content. */}
+        <Txt accessibilityRole="header" variant="overline" color="textSecondary" maxFontSizeMultiplier={textScaleCap.display}>{title}</Txt>
+        {hint ? <Txt variant="footnote" color="textSecondary" maxFontSizeMultiplier={textScaleCap.display}>{hint}</Txt> : null}
       </View>
       {children}
     </View>
@@ -294,13 +297,14 @@ function Part({ title, hint, children }: { title: string; hint?: string; childre
 /** A half-width radio choice, so two options sit side by side. The second line says what picking it means. */
 function Tile({ icon, title, body, selected, onPress }: { icon: SymbolName; title: string; body?: string; selected: boolean; onPress: () => void }) {
   const { large } = useLargeText();
+  const stacked = useAccessibilityText();
   return (
     <Pressable
       accessibilityRole="radio"
       accessibilityLabel={[title, body].filter(Boolean).join(", ")}
       accessibilityState={{ selected }}
       onPress={() => { void Haptics.selectionAsync(); onPress(); }}
-      style={({ pressed }) => ({ flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minHeight: 60, paddingHorizontal: space.md, paddingVertical: 10, borderRadius: radius.md, borderCurve: "continuous", borderWidth: selected ? 2 : 1, borderColor: selected ? colors.accent : colors.borderStrong, backgroundColor: selected ? colors.accentSoft : colors.surface, opacity: pressed ? 0.8 : 1 })}
+      style={({ pressed }) => ({ flex: stacked ? undefined : 1, flexDirection: "row", alignItems: "center", gap: 10, minHeight: 60, paddingHorizontal: space.md, paddingVertical: 10, borderRadius: radius.md, borderCurve: "continuous", borderWidth: selected ? 2 : 1, borderColor: selected ? colors.accent : colors.borderStrong, backgroundColor: selected ? colors.accentSoft : colors.surface, opacity: pressed ? 0.8 : 1 })}
     >
       <Icon name={selected ? "checkmark.circle.fill" : icon} size={20} color={selected ? colors.accent : colors.muted} />
       <View style={{ flex: 1 }}>
