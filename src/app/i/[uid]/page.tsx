@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { iosAppUrl } from "@/lib/appStore";
 import { getAdminDb } from "@/lib/firebaseAdmin";
 
 export const dynamic = "force-dynamic";
@@ -32,14 +33,13 @@ export async function generateMetadata({ params }: { params: Promise<{ uid: stri
 
 /**
  * Where invite links and profile QR codes land. Opens the SNOWD app on that person's profile when
- * it's installed; otherwise offers the iPhone app (when a public link is set) or the web app.
+ * it's installed; otherwise offers the iPhone app or the web app.
  */
 export default async function InvitePage({ params }: { params: Promise<{ uid: string }> }) {
   const { uid } = await params;
   const inviter = await loadInviter(uid);
   const operator = inviter?.role === "operator";
   const appLink = `snowd://invite/${encodeURIComponent(uid)}`;
-  const iosApp = process.env.NEXT_PUBLIC_IOS_APP_URL || "";
   const web = `/signup?invite=${encodeURIComponent(uid)}${operator ? `&next=${encodeURIComponent(`/dashboard/u/${uid}`)}` : ""}`;
 
   return (
@@ -60,9 +60,7 @@ export default async function InvitePage({ params }: { params: Promise<{ uid: st
       </div>
       <div className="flex w-full flex-col gap-3">
         <a href={appLink} className="rounded-2xl bg-[var(--accent)] px-5 py-4 font-semibold text-white">Open in the SNOWD app</a>
-        {iosApp ? (
-          <a href={iosApp} className="rounded-2xl border border-[var(--border)] bg-white px-5 py-4 font-semibold text-[var(--text-primary)]">Get the iPhone app</a>
-        ) : null}
+        <a href={iosAppUrl} className="rounded-2xl border border-[var(--border)] bg-white px-5 py-4 font-semibold text-[var(--text-primary)]">Get the iPhone app</a>
         <Link href={web} className="rounded-2xl border border-[var(--border)] bg-white px-5 py-4 font-semibold text-[var(--text-primary)]">Continue on the web</Link>
       </div>
       <p className="text-sm text-[var(--text-muted)]">Already on SNOWD? “Open in the SNOWD app” takes you straight to {inviter ? inviter.name : "their profile"}.</p>
