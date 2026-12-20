@@ -64,6 +64,15 @@ jobs:
       - name: Typecheck
         if: steps.token.outputs.ready == 'true'
         run: npx tsc --noEmit
+      # The same public keys App Store builds use (see ios/ci_scripts/ci_post_clone.sh);
+      # without them the update would ship with no Firebase or Stripe settings.
+      - name: Write the app's public keys
+        if: steps.token.outputs.ready == 'true'
+        run: |
+          curl -fsS --retry 5 --retry-delay 20 https://www.snowd.ca/api/app-config \
+            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{for(const[k,v]of Object.entries(JSON.parse(s)))if(k.startsWith("EXPO_PUBLIC_")&&v)console.log(`${k}=${v}`)})' > .env
+          echo "EXPO_PUBLIC_APPLE_SIGN_IN=on" >> .env
+          grep -q '^EXPO_PUBLIC_FIREBASE_API_KEY=' .env || { echo "::error::No app keys from /api/app-config"; exit 1; }
       - name: Publish update to production builds
         if: steps.token.outputs.ready == 'true'
         env:

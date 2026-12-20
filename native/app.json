@@ -118,7 +118,15 @@
       "typedRoutes": false,
       "tsconfigPaths": true
     },
-    "runtimeVersion": "2.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/f211d81f-fe89-4fc3-a1c7-156f4fd71f9b",
+      "requestHeaders": {
+        "expo-channel-name": "production"
+      }
+    },
     "extra": {
       "router": {
         "asyncRoutes": {
