@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { calculateServicePrice } from "@/lib/marketplacePricing";
 import { formatServiceAddress, profileLocation, type ServiceLocation } from "@/lib/serviceLocations";
 import { SERVICE_LABELS, SHOVELING_SERVICES, type ClientProfile, type OperatorProfile, type ServiceType } from "@/lib/types";
+import { useProfileSync } from "~/components/ProfileSync";
 import { Avatar, Button, Chip, Icon, Loading, Notice } from "~/components/ui";
 import type { SymbolViewProps } from "expo-symbols";
 import { useAuth } from "~/context/auth";
@@ -50,6 +51,7 @@ export default function Book() {
   const [hour, setHour] = useState<number | null>(null);
   const [method, setMethod] = useState<"credit" | "cash">("cash");
   const [busy, setBusy] = useState(false);
+  const sync = useProfileSync();
   const [error, setError] = useState("");
   const attempt = useRef<{ key: string; id: string } | null>(null);
   const home = profileLocation(profile as Partial<ClientProfile> | null);
@@ -81,6 +83,8 @@ export default function Book() {
   const now = new Date();
   const hoursForDay = HOURS.filter((h) => day > 0 || h > now.getHours());
 
+  const name = operator.businessName || operator.displayName;
+
   const submit = async () => {
     setError("");
     if (!pricingReady) { void refreshPricing(); return setError(pricingError || "Loading current fees. Try again in a moment."); }
@@ -106,8 +110,23 @@ export default function Book() {
     if (attempt.current?.key !== key) attempt.current = { key, id: requestId() };
     setBusy(true);
     try {
-      const result = await api<{ jobId: string }>("/api/jobs/create", { ...payload, requestId: attempt.current.id });
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      const id = attempt.current.id;
+      const result = await sync.run(
+        {
+          full: true,
+          them: { uri: operator.logoUrl || operator.avatar, name },
+          title: `Sending your request to ${name}`,
+          body: "Hang tight, this usually takes a few seconds.",
+          steps: [
+            { title: "Checking the price", body: `${money(total)} for ${services.map((s) => SERVICE_LABELS[s]).join(", ")}` },
+            { title: "Adding your time", body: asap ? "As soon as possible" : when.toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) },
+            { title: `Reaching ${name}`, body: "Almost there" },
+          ],
+          notes: [{ icon: "arrow.uturn.backward", text: `${method === "cash" ? "" : "Charged only after the work is done. "}Free to cancel before they head out.` }],
+          done: { title: "Request sent", pill: "Waiting for a yes", rows: [["To", name], ["Price", money(total)]] },
+        },
+        () => api<{ jobId: string }>("/api/jobs/create", { ...payload, requestId: id }),
+      );
       router.back();
       router.push(`/job/${result.jobId}`);
     } catch (e) {
@@ -117,7 +136,6 @@ export default function Book() {
     }
   };
 
-  const name = operator.businessName || operator.displayName;
   const cardPrice = quote.credit != null ? currentQuote(quote.base, "credit").price : null;
   const cashOnly = cardPrice == null;
   const toggle = (value: ServiceType) => setServices((list) => (list.includes(value) ? list.filter((s) => s !== value) : [...list, value]));
@@ -131,6 +149,7 @@ export default function Book() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      {sync.node}
       {/* The sheet's title row, with a plain way out. */}
       <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", minHeight: 52, paddingHorizontal: space.lg, paddingTop: space.sm }}>
         <Pressable accessibilityRole="button" hitSlop={10} onPress={() => router.back()} style={{ position: "absolute", left: space.lg, top: space.sm, bottom: 0, justifyContent: "center" }}>

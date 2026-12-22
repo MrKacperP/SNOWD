@@ -3,7 +3,10 @@ import { useState } from "react";
 import { ActionSheetIOS, Alert, Platform, View, type StyleProp, type ViewStyle } from "react-native";
 import type { Job } from "@/lib/types";
 import { useAuth } from "~/context/auth";
+import { usePeople } from "~/lib/data";
 import { jobActions, type JobAction } from "~/lib/jobActions";
+import { jobScene } from "~/lib/syncScenes";
+import { useProfileSync } from "./ProfileSync";
 import { Button, Notice } from "./ui";
 
 function askPhotoSource(): Promise<"camera" | "library" | null> {
@@ -24,25 +27,36 @@ function askPhotoSource(): Promise<"camera" | "library" | null> {
 /**
  * Runs a work order's next steps: confirms what needs confirming, asks for the photo source,
  * shows a spinner on the pressed button, buzzes on success or failure and says what happened.
+ * Bookings and payments also get the profile sync sheet: render `sync` in the screen.
  */
 export function useJobActions(job: Job | null, options?: { onDone?: (message: string, key: string) => void; list?: typeof jobActions }) {
   const { user, profile } = useAuth();
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const actions = job ? (options?.list || jobActions)(job, user?.uid || "", profile) : [];
+  const { run, node: sync } = useProfileSync();
+  const uid = user?.uid || "";
+  const otherId = (job && (job.operatorId === uid ? job.clientId : job.operatorId)) || "";
+  const other = usePeople([otherId])[otherId];
+  const actions = job ? (options?.list || jobActions)(job, uid, profile) : [];
 
   const execute = async (action: JobAction, source?: "camera" | "library") => {
     setBusy(action.key);
     setError("");
     setSuccess("");
-    try {
+    const scene = job && jobScene(action.key, job, uid, other);
+    // The result is stored the moment it lands, so the screen underneath is right even if the sheet is still up.
+    const task = async () => {
       const result = await action.run(source);
       if (result !== false) {
         setSuccess(action.done);
         options?.onDone?.(action.done, action.key);
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        if (!scene) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
+      return result;
+    };
+    try {
+      await (scene ? run(scene, task) : task());
     } catch (e) {
       setError(e instanceof Error ? e.message : "Please try again.");
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -68,7 +82,7 @@ export function useJobActions(job: Job | null, options?: { onDone?: (message: st
     void execute(action);
   };
 
-  return { actions, busy, error, success, press, setError, setSuccess };
+  return { actions, busy, error, success, sync, press, setError, setSuccess };
 }
 
 /** The work order's next-step buttons side by side (main action widest), plus what happened. */

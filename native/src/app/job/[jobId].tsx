@@ -137,6 +137,8 @@ export default function JobScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <Stack.Screen options={{ title: `Order #${orderNumber(job)}`, headerShown: false }} />
+      {actionState.sync}
+      {payState.sync}
       <Screen contentInsetAdjustmentBehavior="never" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentStyle={{ padding: 0, gap: space.md, paddingBottom: hasBar ? (barState.actions.length && payState.actions.length ? 172 : 104) + insets.bottom : space.xl }} onRefresh={() => undefined}>
         {/* The order number on a coloured band: back on the left, the "…" menu on the right. */}
         <TabHeader

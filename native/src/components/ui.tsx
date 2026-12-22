@@ -27,7 +27,8 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { scheduleOnRN } from "react-native-worklets";
 import { useAuth } from "~/context/auth";
 import { initials } from "~/lib/format";
-import { BrandLoading, PENGUIN, PenguinLoader } from "./brand";
+import { BrandLoading } from "./brand";
+import { Orbit, PenguinDisc } from "./Orbit";
 import { RefreshFlake } from "./RefreshFlake";
 import { colors, radius, shadow, space, tap, type } from "~/lib/theme";
 
@@ -85,6 +86,7 @@ export function usePenguinRefresh(onRefresh?: () => unknown, scrollY?: SharedVal
   const dist = useSharedValue(0);
   const rest = useSharedValue<number | null>(null);
   const armed = useSharedValue(false);
+  const canRefresh = !!onRefresh;
   const busy = useSharedValue(0);
   const tick = () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
   const scroll = useAnimatedScrollHandler({
@@ -99,7 +101,7 @@ export function usePenguinRefresh(onRefresh?: () => unknown, scrollY?: SharedVal
       const distance = (edgeToEdge ? 0 : (rest.value ?? 0)) - e.contentOffset.y;
       dist.value = Math.max(0, distance);
       pull.value = Math.max(0, Math.min(1, distance / PULL));
-      if (distance > PULL && !armed.value) {
+      if (canRefresh && distance > PULL && !armed.value) {
         armed.value = true;
         scheduleOnRN(tick);
       } else if (distance < 12) armed.value = false;
@@ -118,7 +120,7 @@ export function usePenguinRefresh(onRefresh?: () => unknown, scrollY?: SharedVal
       setRefreshing(false);
     }
   };
-  if (!onRefresh) return { scrollProps: {}, indicator: null, refreshing };
+  if (!onRefresh) return { scrollProps: scrollY ? { onScroll: scroll, scrollEventThrottle: 16 } : {}, indicator: null, refreshing };
   return {
     refreshing,
     scrollProps: {
@@ -328,8 +330,8 @@ export function Field({ label, hint, error, style, secureTextEntry, onFocus, onB
   );
 }
 
-export function Avatar({ uri, name, size = 44 }: { uri?: string; name?: string; size?: number }) {
-  const style = { width: size, height: size, borderRadius: size / 2 };
+export function Avatar({ uri, name, size = 44, square }: { uri?: string; name?: string; size?: number; /** The parent does the rounding. */ square?: boolean }) {
+  const style = { width: size, height: size, borderRadius: square ? 0 : size / 2 };
   if (uri) return <Image source={{ uri }} style={[style, { backgroundColor: colors.surfaceAlt }]} contentFit="cover" transition={150} />;
   return (
     <View style={[style, { backgroundColor: colors.accentSoft, alignItems: "center", justifyContent: "center" }]}>
@@ -514,7 +516,13 @@ export function QuickAction({ icon, label, onPress, tint = colors.accent }: { ic
 }
 
 export function Loading({ message }: { message?: string }) {
-  return <BrandLoading message={message} />;
+  const { profile } = useAuth();
+  if (!profile) return <BrandLoading message={message} />;
+  return (
+    <BrandLoading message={message}>
+      <Orbit first={<PenguinDisc size={76} />} second={<Avatar uri={(profile.role === "operator" && profile.logoUrl) || profile.avatar} name={profile.displayName} size={76} />} size={76} />
+    </BrandLoading>
+  );
 }
 
 

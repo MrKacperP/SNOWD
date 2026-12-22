@@ -59,6 +59,8 @@ export default function Home() {
   // A homeowner's job posts still waiting for a shoveler show as their own pending widget.
   const { posts: myPosts, reload: reloadPosts } = useMyPosts(!!uid && profile?.role === "client");
   const pendingPosts = useMemo(() => myPosts.filter((p) => postState(p) === "open"), [myPosts]);
+  // The job being paid or accepted keeps its card, or its sync sheet would vanish with it.
+  const [held, setHeld] = useState("");
   // Just finished a job: its id and the success message, shown inside that job's widget for a while.
   const [celebration, setCelebration] = useState<{ jobId: string; message: string } | null>(null);
   const scrollY = useSharedValue(0);
@@ -72,7 +74,7 @@ export default function Home() {
   const open = useMemo(() => jobs.filter(isOpenOrder), [jobs]);
   const done = useMemo(() => jobs.filter((j) => j.status === "completed"), [jobs]);
   // A job that just finished stays in the widget (now done) while its success shows.
-  const featured = (celebration && jobs.find((j) => j.id === celebration.jobId)) || spotlight(open, uid);
+  const featured = jobs.find((j) => j.id === (held || celebration?.jobId)) || spotlight(open, uid);
   const others = open.filter((j) => j.id !== featured?.id);
   const requests = open.filter((j) => j.status === "pending" && orderActionNeeded(j, uid)).length;
   const unreadChats = chats.reduce((sum, c) => sum + (c.unreadCount?.[uid] || 0), 0);
@@ -150,7 +152,7 @@ export default function Home() {
               loading ? (
                 <DashboardSkeleton />
               ) : featured ? (
-                <ActiveJobCard key={featured.id} job={featured} uid={uid} other={people[operator ? featured.clientId : featured.operatorId]} onFinished={(message, key) => onFinished(featured.id, message, key)} celebrate={celebration?.jobId === featured.id ? celebration.message : undefined} onDismiss={() => setCelebration(null)} />
+                <ActiveJobCard key={featured.id} job={featured} uid={uid} other={people[operator ? featured.clientId : featured.operatorId]} onBusy={setHeld} onFinished={(message, key) => onFinished(featured.id, message, key)} celebrate={celebration?.jobId === featured.id ? celebration.message : undefined} onDismiss={() => setCelebration(null)} />
               ) : !operator && pendingPosts[0] ? (
                 <ActivePostCard key={pendingPosts[0].id} post={pendingPosts[0]} onChanged={() => void reloadPosts()} />
               ) : operator ? (

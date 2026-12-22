@@ -14,6 +14,7 @@ import type { AddressValue } from "~/components/AddressFields";
 import { carsForSize, fitLayout } from "~/components/onboarding/Driveway";
 import { HomeMap } from "~/components/onboarding/MapInputs";
 import { YardPicker } from "~/components/onboarding/YardPicker";
+import { useProfileSync } from "~/components/ProfileSync";
 import { Button, Chip, Icon, Notice } from "~/components/ui";
 import { useAuth } from "~/context/auth";
 import { api, API_URL, requestId } from "~/lib/api";
@@ -84,6 +85,7 @@ export default function PostJob() {
   const [offer, setOffer] = useState<number | null>(null);
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
+  const sync = useProfileSync();
   const [error, setError] = useState("");
   const attempt = useRef<{ key: string; id: string } | null>(null);
 
@@ -140,8 +142,22 @@ export default function PostJob() {
     if (attempt.current?.key !== key) attempt.current = { key, id: requestId() };
     setBusy(true);
     try {
-      await api<{ postId: string; notified: number }>("/api/job-posts", { ...payload, requestId: attempt.current.id });
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      const id = attempt.current.id;
+      await sync.run(
+        {
+          full: true,
+          title: "Posting your job",
+          body: "Hang tight, this usually takes a few seconds.",
+          steps: [
+            { title: "Checking the price", body: `${money(total)} for ${services.map((s) => SERVICE_LABELS[s]).join(", ")}` },
+            { title: "Finding shovelers near you", body: "Everyone who serves your address" },
+            { title: "Putting it on the job board", body: "The first to accept gets it" },
+          ],
+          notes: [{ icon: "checkmark.shield.fill", text: "Nothing is charged until a shoveler accepts." }],
+          done: { title: "Your job is posted", pill: "Live", rows: [["Price", money(total)]] },
+        },
+        () => api<{ postId: string; notified: number }>("/api/job-posts", { ...payload, requestId: id }),
+      );
       router.back();
       router.push("/posts");
     } catch (e) {
@@ -153,6 +169,7 @@ export default function PostJob() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      {sync.node}
       <View style={styles.titleRow}>
         <Pressable accessibilityRole="button" hitSlop={10} onPress={() => router.back()} style={styles.cancel}>
           <Text style={{ color: colors.accent, fontSize: 17 }}>Cancel</Text>

@@ -14,6 +14,7 @@ import { money } from "~/lib/format";
 import { brand, ds, family, gap, gradient, stepColor, tap } from "~/lib/theme";
 import { useAppTheme } from "~/lib/appearance";
 import { PENGUIN, Skeleton, Snowfall } from "./brand";
+import { FuzzyPenguin } from "./FuzzyPenguin";
 import { useJobActions } from "./JobActions";
 import { BigButton, ScalePress, Surface } from "./kit";
 import { ORDER_STEPS, ProgressBar, stepIndex } from "./OrderProgress";
@@ -175,10 +176,12 @@ export function ControlRow({ items }: { items: Control[] }) {
  * The current job as one calm card: the step (in its progress colour), who and how much, where,
  * the progress bar, and the one next action this step allows.
  */
-export function ActiveJobCard({ job, uid, other, onFinished, celebrate, onDismiss }: { job: Job; uid: string; other?: Person; onFinished?: (message: string, key: string) => void; /** Just finished: show this success message in place of the actions. */ celebrate?: string; onDismiss?: () => void }) {
+export function ActiveJobCard({ job, uid, other, onBusy, onFinished, celebrate, onDismiss }: { job: Job; uid: string; other?: Person; /** The job's id while one of its actions runs, then "". */ onBusy?: (jobId: string) => void; onFinished?: (message: string, key: string) => void; /** Just finished: show this success message in place of the actions. */ celebrate?: string; onDismiss?: () => void }) {
   const router = useRouter();
   const { large } = useLargeText();
   const state = useJobActions(job, { onDone: onFinished });
+  const working = state.busy ? job.id : "";
+  useEffect(() => onBusy?.(working), [onBusy, working]);
   const operator = job.operatorId === uid;
   const index = stepIndex(job);
   const step = ORDER_STEPS[index];
@@ -194,6 +197,7 @@ export function ActiveJobCard({ job, uid, other, onFinished, celebrate, onDismis
 
   return (
     <Surface style={styles.card}>
+      {state.sync}
       <ScalePress depthScale={0.985} accessibilityLabel={`${stepText}. ${name}, ${amount}. ${detail}. Order ${orderNumber(job)}. Open job details`} onPress={() => router.push(`/job/${job.id}`)} style={{ gap: 6 }}>
         <View style={styles.cardHead}>
           <Text style={[styles.stepText, { color: tone.text }]}>{stepText}</Text>
@@ -396,7 +400,7 @@ export function BookCard({ city, onBook, onPost }: { city?: string; onBook: () =
           <Text accessibilityRole="header" style={[styles.name, { fontSize: 26, lineHeight: 31 }]}>Need snow cleared?</Text>
           <Text style={styles.detail}>Book a trusted shoveler near {city || "you"}.</Text>
         </View>
-        <Image source={PENGUIN} style={{ width: 58, height: 62 }} contentFit="contain" accessibilityIgnoresInvertColors />
+        <FuzzyPenguin size={84} />
       </View>
       <BigButton title="Book a shoveler" icon="snowflake" onPress={onBook} />
       {/* The other way: name a price and let nearby shovelers come to you. */}
