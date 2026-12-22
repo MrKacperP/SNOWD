@@ -1,0 +1,129 @@
+<!doctype html>
+<!-- Draws the furry SNOWD penguin's layers strand by strand. See scripts/fuzzy-penguin.sh; the app only ships the images. -->
+<body style="margin:0;background:#8fb3ff">
+<script>
+// Every layer is drawn on the same 1000 × 1000 board, then cropped to its box [x, y, w, h].
+const BOX = {
+  body: [60, 40, 880, 820],
+  flipper: [20, 400, 260, 330],
+  foot: [230, 760, 260, 180],
+  eye: [270, 390, 110, 120],
+  beak: [385, 465, 230, 150],
+  beakOpen: [385, 465, 230, 190],
+};
+let seed = 7;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const rgb = (c, a = 1) => `rgba(${c.map((v) => Math.round(clamp(v, 0, 255))).join(",")},${a})`;
+const SLATE = [[17, 21, 33], [49, 57, 80], [104, 117, 152]]; // root, middle, lit tip
+const WHITE = [[188, 200, 226], [243, 246, 253], [255, 255, 255]];
+
+// Smooth clump noise, so neighbouring strands lean together instead of looking like static.
+const wave = (x, y) => Math.sin(x * 0.043 + Math.sin(y * 0.031) * 1.7) + Math.sin(y * 0.051 + Math.sin(x * 0.027) * 2.1) * 0.8 + Math.sin((x + y) * 0.021) * 0.6;
+
+function layer(name) {
+  const [x, y, w, h] = BOX[name];
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const g = c.getContext("2d");
+  g.translate(-x, -y);
+  g.lineCap = "round";
+  window.layers = { ...window.layers, [name]: c };
+  return g;
+}
+
+/** Fur over an ellipse. `palette(x, y)` picks the coat; `comb` is the way the coat lies. */
+function fur(g, { cx, cy, rx, ry, rot = 0, count, len, palette, comb, light = [-0.45, -0.65, 0.62] }) {
+  const cos = Math.cos(rot), sin = Math.sin(rot), strands = [];
+  for (let i = 0; i < count; i++) {
+    const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * 0.985;
+    const u = Math.cos(a) * r, v = Math.sin(a) * r, z = Math.sqrt(1 - r * r);
+    strands.push({ x: cx + u * rx * cos - v * ry * sin, y: cy + u * rx * sin + v * ry * cos, nx: u * cos - v * sin, ny: u * sin + v * cos, z });
+  }
+  // Downstream first, so every tip lies over the roots after it, like roof tiles.
+  const along = (s) => (comb ? s.x * comb[0] + s.y * comb[1] : Math.hypot(s.x - 500, s.y - 330));
+  strands.sort((p, q) => along(q) - along(p));
+  for (const s of strands) {
+    const n = wave(s.x, s.y), coat = palette(s.x, s.y);
+    const lit = clamp(s.nx * light[0] + s.ny * light[1] + s.z * light[2]) * 0.85 + 0.12 + n * 0.05 + (rnd() - 0.5) * 0.22;
+    const rim = Math.pow(1 - s.z, 3) * 0.35;
+    // Fur flows away from the forehead unless told otherwise.
+    const far = Math.hypot(s.x - 500, s.y - 330) + 110, flow = comb || [(s.x - 500) / far, (s.y - 330) / far];
+    const L = len * (0.65 + rnd() * 0.7) * (coat.short || 1);
+    let dx = s.nx * 0.95 + flow[0] * 0.6 * s.z + n * 0.16 + (rnd() - 0.5) * 0.5;
+    let dy = s.ny * 0.95 + flow[1] * 0.6 * s.z + (rnd() - 0.5) * 0.4;
+    const ex = s.x + dx * L, ey = s.y + dy * L + L * 0.12, mx = s.x + dx * L * 0.5 + n * 1.5, my = s.y + dy * L * 0.42;
+    const [root, mid, tip] = coat.colors;
+    const w = 2.6 + rnd() * 1.6;
+    g.strokeStyle = rgb(mix(root, mid, clamp(lit * 0.9)), 0.95);
+    g.lineWidth = w;
+    g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(mx, my); g.stroke();
+    g.strokeStyle = rgb(mix(mix(root, mid, clamp(lit * 1.5)), tip, clamp(lit * 0.75 - 0.18 + rim)), 0.9);
+    g.lineWidth = w * 0.55;
+    g.beginPath(); g.moveTo(mx, my); g.quadraticCurveTo((mx + ex) / 2 + n, (my + ey) / 2, ex, ey); g.stroke();
+  }
+}
+
+const inside = (x, y, cx, cy, rx, ry) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2;
+/** The logo's white heart: a round patch per eye joined by a wide bib. */
+const heart = (x, y) => Math.min(inside(x, y, 318, 432, 158, 172), inside(x, y, 682, 432, 158, 172), inside(x, y, 500, 610, 322, 208));
+
+{ // Body and face
+  const g = layer("body");
+  const slate = { colors: SLATE }, white = { colors: WHITE, short: 0.8 };
+  fur(g, { cx: 500, cy: 452, rx: 372, ry: 352, count: 95000, len: 40, palette: (x, y) => (heart(x, y) + wave(x * 2.3, y * 2.3) * 0.02 + (rnd() - 0.5) * 0.05 < 1 ? white : slate) });
+  // Rosy cheeks, brushed into the fur.
+  for (const cx of [262, 738]) {
+    const p = g.createRadialGradient(cx, 545, 0, cx, 545, 62);
+    p.addColorStop(0, "rgba(255,138,120,0.34)"); p.addColorStop(1, "rgba(255,138,120,0)");
+    g.globalCompositeOperation = "source-atop"; g.fillStyle = p; g.fillRect(cx - 70, 470, 140, 150); g.globalCompositeOperation = "source-over";
+  }
+}
+{ // Left flipper, shoulder at the top right of its box
+  const g = layer("flipper");
+  fur(g, { cx: 150, cy: 556, rx: 66, ry: 128, rot: 0.42, count: 15000, len: 30, comb: [-0.35, 0.9], palette: () => ({ colors: SLATE }) });
+}
+const orange = (g, x0, y0, x1, y1) => { const p = g.createLinearGradient(x0, y0, x1, y1); p.addColorStop(0, "#ffb765"); p.addColorStop(0.5, "#ff9340"); p.addColorStop(1, "#dd6a16"); return p; };
+{ // Left webbed foot
+  const g = layer("foot");
+  g.beginPath();
+  g.moveTo(420, 778); g.bezierCurveTo(340, 770, 258, 822, 246, 880);
+  g.bezierCurveTo(240, 916, 288, 922, 306, 892); g.bezierCurveTo(312, 940, 368, 940, 376, 896);
+  g.bezierCurveTo(394, 934, 446, 924, 446, 884); g.bezierCurveTo(476, 860, 470, 790, 420, 778); g.closePath();
+  g.fillStyle = orange(g, 330, 770, 370, 930); g.fill();
+  g.save(); g.clip(); g.filter = "blur(9px)"; g.strokeStyle = "rgba(255,226,178,0.85)"; g.lineWidth = 10; g.beginPath(); g.moveTo(278, 858); g.quadraticCurveTo(330, 802, 408, 800); g.stroke();
+  g.strokeStyle = "rgba(170,70,0,0.55)"; g.lineWidth = 9; for (const [x, y, a, b] of [[306, 896, 330, 850], [376, 900, 378, 850]]) { g.beginPath(); g.moveTo(x, y); g.lineTo(a, b); g.stroke(); } g.restore();
+}
+{ // Eye: a glossy bead with two catchlights
+  const g = layer("eye");
+  const p = g.createRadialGradient(318, 432, 4, 325, 450, 50);
+  p.addColorStop(0, "#3a4258"); p.addColorStop(0.55, "#10131c"); p.addColorStop(1, "#04060b");
+  g.fillStyle = p; g.beginPath(); g.ellipse(325, 450, 42, 47, 0, 0, 7); g.fill();
+  g.filter = "blur(5px)"; g.strokeStyle = "rgba(120,160,255,0.55)"; g.lineWidth = 6; g.beginPath(); g.ellipse(325, 450, 31, 36, 0, 0.5, 2.4); g.stroke();
+  g.filter = "blur(0.8px)"; g.fillStyle = "#fff"; g.beginPath(); g.ellipse(311, 431, 13, 15, -0.4, 0, 7); g.fill();
+  g.globalAlpha = 0.75; g.beginPath(); g.arc(340, 468, 6, 0, 7); g.fill();
+}
+function beak(name, open) {
+  const g = layer(name);
+  const lower = (d) => { g.beginPath(); g.moveTo(412, 542); g.bezierCurveTo(430, 575 + d, 470, 592 + d, 500, 592 + d); g.bezierCurveTo(530, 592 + d, 570, 575 + d, 588, 542); g.closePath(); };
+  if (open) {
+    lower(44); g.fillStyle = "#c95c12"; g.fill();
+    g.save(); g.clip(); g.fillStyle = "#7c1f1a"; g.beginPath(); g.ellipse(500, 556, 70, 62, 0, 0, 7); g.fill(); g.fillStyle = "#ff7d7d"; g.beginPath(); g.ellipse(500, 618, 44, 32, 0, 0, 7); g.fill(); g.restore();
+  } else { lower(0); g.fillStyle = orange(g, 500, 500, 500, 600); g.fill(); g.fillStyle = "rgba(150,58,0,0.35)"; g.fill(); }
+  g.beginPath(); g.moveTo(398, 540); g.bezierCurveTo(425, 500, 465, 476, 500, 476); g.bezierCurveTo(535, 476, 575, 500, 602, 540);
+  g.bezierCurveTo(565, 562, 530, 568, 500, 568); g.bezierCurveTo(470, 568, 435, 562, 398, 540); g.closePath();
+  g.fillStyle = orange(g, 480, 470, 510, 572); g.fill();
+  g.save(); g.clip(); g.filter = "blur(8px)"; g.fillStyle = "rgba(255,240,205,0.9)"; g.beginPath(); g.ellipse(478, 502, 42, 10, -0.22, 0, 7); g.fill(); g.restore();
+}
+beak("beak", false);
+beak("beakOpen", true);
+
+// Preview: the layers assembled the way the app does it.
+const board = document.createElement("canvas"); board.width = board.height = 1000; document.body.append(board);
+const b = board.getContext("2d");
+const put = (n) => b.drawImage(layers[n], BOX[n][0], BOX[n][1]);
+const flip = (n) => { b.save(); b.translate(1000, 0); b.scale(-1, 1); put(n); b.restore(); };
+put("foot"); flip("foot"); put("flipper"); flip("flipper"); put("body"); put("eye"); b.drawImage(layers.eye, BOX.eye[0] + 350, BOX.eye[1]); put(location.hash ? "beakOpen" : "beak");
+window.ready = true;
+</script>

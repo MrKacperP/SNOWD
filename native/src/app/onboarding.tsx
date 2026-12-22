@@ -2,14 +2,13 @@ import * as Haptics from "expo-haptics";
 import { isObjectionable } from "@/lib/moderation";
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { useEffect, useRef, useState } from "react";
-import { Image } from "expo-image";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView, KeyboardStickyView } from "react-native-keyboard-controller";
 import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { OperatorServiceArea, PropertySize, ServiceType } from "@/lib/types";
 import { addressProblem, geocodeAddress, type AddressValue } from "~/components/AddressFields";
-import { PENGUIN } from "~/components/brand";
+import { FuzzyPenguin } from "~/components/FuzzyPenguin";
 import { BigButton, ScalePress } from "~/components/kit";
 import { ShovelIcon } from "~/components/MapStyle";
 import { carsForSize, Driveway, fitLayout, sizeForCars, type CarCount, type DrivewayLayout } from "~/components/onboarding/Driveway";
@@ -271,7 +270,7 @@ export default function Onboarding() {
           {/* The first question comes from the penguin, in a speech bubble; the rest are plain titles. */}
           {id === "role" ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-              <Image source={PENGUIN} style={{ width: 84, height: 90 }} contentFit="contain" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+              <FuzzyPenguin size={120} pose="happy" />
               <View style={styles.bubble}>
                 <View style={styles.bubbleTail} />
                 <Text accessibilityRole="header" style={styles.bubbleTitle} maxFontSizeMultiplier={1.4}>{say.role[0]}</Text>

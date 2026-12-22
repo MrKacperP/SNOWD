@@ -1,45 +1,20 @@
 import { Image } from "expo-image";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { Dimensions, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
-import Animated, { Easing, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming, type SharedValue } from "react-native-reanimated";
+import Animated, { Easing, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { colors, radius, space } from "~/lib/theme";
+import { FuzzyPenguin } from "./FuzzyPenguin";
 
 export const PENGUIN = require("../../assets/penguin.png");
 export const WORDMARK = require("../../assets/wordmark.png");
 
-/** The SNOWD penguin hopping on the spot: the app's loading animation. */
-export function PenguinLoader({ size = 64, label = "Loading", spinning }: { size?: number; label?: string; spinning?: SharedValue<number> }) {
-  const reduce = useReducedMotion();
-  const t = useSharedValue(0);
-  useEffect(() => {
-    if (reduce) return;
-    t.value = withRepeat(withTiming(1, { duration: 900, easing: Easing.inOut(Easing.quad) }), -1, true);
-  }, [reduce, t]);
-  const body = useAnimatedStyle(() => ({
-    transform: [
-      { translateY: interpolate(t.value, [0, 1], [0, -size * 0.18]) },
-      { rotate: `${interpolate(t.value, [0, 0.5, 1], [-6, 0, 6])}deg` },
-      { scale: spinning ? interpolate(spinning.value, [0, 1], [0.4, 1], "clamp") : 1 },
-    ],
-  }));
-  const shadow = useAnimatedStyle(() => ({ transform: [{ scaleX: interpolate(t.value, [0, 1], [1, 0.7]) }], opacity: interpolate(t.value, [0, 1], [0.22, 0.1]) }));
-  return (
-    <View accessible accessibilityRole="progressbar" accessibilityLabel={label} style={{ alignItems: "center" }}>
-      <Animated.View style={body}>
-        <Image source={PENGUIN} style={{ width: size, height: size * 1.07 }} contentFit="contain" />
-      </Animated.View>
-      <Animated.View style={[{ width: size * 0.7, height: 6, borderRadius: 3, backgroundColor: colors.ink, marginTop: 4 }, shadow]} />
-    </View>
-  );
-}
-
-/** A full-screen loading state: penguin, a friendly line, and the SNOWD wordmark. */
-export function BrandLoading({ message = "Warming up…" }: { message?: string }) {
+/** A full-screen loading state: the furry penguin (or `children`, when there's a profile photo to show), a friendly line, and the SNOWD wordmark. */
+export function BrandLoading({ message = "Warming up…", children }: { message?: string; children?: ReactNode }) {
   return (
     <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: space.lg, backgroundColor: colors.bg }}>
       <Snowfall count={18} color="#c9d6ff" height={Dimensions.get("window").height} />
-      <PenguinLoader size={84} />
-      <Text style={{ color: colors.muted, fontSize: 16, fontWeight: "600" }}>{message}</Text>
+      {children ?? <FuzzyPenguin size={150} pose="hop" />}
+      <Text accessibilityRole="progressbar" style={{ color: colors.muted, fontSize: 16, fontWeight: "600" }}>{message}</Text>
       <Image source={WORDMARK} style={{ width: 120, height: 25, opacity: 0.85 }} contentFit="contain" />
     </View>
   );

@@ -9,7 +9,8 @@ import { KeyboardAwareScrollView, KeyboardStickyView } from "react-native-keyboa
 import Animated, { Easing, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
-import { PENGUIN, WORDMARK } from "~/components/brand";
+import { WORDMARK } from "~/components/brand";
+import { FuzzyPenguin } from "~/components/FuzzyPenguin";
 import { BigButton, ScalePress } from "~/components/kit";
 import { Icon, Notice } from "~/components/ui";
 import { friendlyAuthError, useAuth } from "~/context/auth";
@@ -153,8 +154,8 @@ export default function Login() {
   const overlay = flying ? (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Animated.View style={[styles.flyCircle, { width: cover * 2, height: cover * 2, borderRadius: cover, left: width / 2 - cover, top: -cover }, circle]} />
-      <Animated.View style={[{ position: "absolute", left: width / 2 - 60, top: -64 }, bird]}>
-        <Image source={PENGUIN} style={{ width: 120, height: 128 }} contentFit="contain" />
+      <Animated.View style={[{ position: "absolute", left: width / 2 - 64, top: -58 }, bird]}>
+        <FuzzyPenguin size={128} />
       </Animated.View>
     </View>
   ) : null;
@@ -360,7 +361,7 @@ function Welcome({ onPick }: { onPick: (mode: "signin" | "signup", buttonY: numb
       <View pointerEvents="none" style={[styles.sky, { height: insets.top + 420 }]} />
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 18, paddingTop: insets.top, paddingHorizontal: 32 }}>
         <Animated.View style={bobbing}>
-          <Image source={PENGUIN} style={{ width: 168, height: 180 }} contentFit="contain" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
+          <FuzzyPenguin size={250} />
         </Animated.View>
         <View style={{ alignItems: "center", gap: 12 }}>
           <Image accessibilityLabel="SNOWD" source={WORDMARK} style={{ width: 172, height: 35 }} contentFit="contain" />
