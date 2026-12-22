@@ -16,6 +16,27 @@ import { notificationHref, dailySeries } from "@/lib/admin/metrics";
 import { involvesTestAccount, isTestAccountEmail } from "@/lib/admin/testAccounts";
 import { db, isFirebaseConfigured } from "@/lib/firebase";
 import { adminJobRequest } from "@/lib/admin/client";
+import { stripeConnectFetch } from "@/lib/stripeConnectClient";
+import { hasIdDocument } from "@/lib/verificationDocuments";
+
+/** The "verified" badge and discovery live on the server-written public profile: republish it. */
+function refreshPublicProfile(uid: string) {
+  return stripeConnectFetch("/api/public-profile/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uid }) })
+    .then(() => undefined)
+    .catch((error) => console.error("Public profile refresh failed", error));
+}
+
+/** Short-lived links to submitted IDs, by account. Profiles store only the private Storage path. */
+const idLinks = new Map<string, { url: string; expiresAt: number }>();
+async function idDocumentLink(uid: string) {
+  const cached = idLinks.get(uid);
+  if (cached && cached.expiresAt - Date.now() > 60_000) return cached.url;
+  const response = await stripeConnectFetch(`/api/verification/document?kind=id&uid=${encodeURIComponent(uid)}`).catch(() => null);
+  const data = response?.ok ? await response.json().catch(() => null) : null;
+  if (!data?.url) return undefined;
+  idLinks.set(uid, { url: data.url, expiresAt: Number(data.expiresAt) || Date.now() });
+  return data.url as string;
+}
 import {
   ActivityEvent,
   AdminNotification,
@@ -232,7 +253,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
 
       const verificationRows: VerificationItem[] = snap.docs
         .map((d) => ({ id: d.id, ...(d.data() as Record<string, unknown>) }) as Record<string, unknown>)
-        .filter((u) => Boolean(u.idPhotoUrl) || String(u.verificationStatus || "") !== "")
+        .filter((u) => hasIdDocument(u) || String(u.verificationStatus || "") !== "")
         .map((u) => {
           const statusRaw = String(u.verificationStatus || "pending").toLowerCase();
           const status: VerificationItem["status"] =
@@ -250,7 +271,9 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
             type: "ID",
             submissionDate: toDateShort(u.createdAt),
             status,
-            idPhotoUrl: typeof u.idPhotoUrl === "string" ? String(u.idPhotoUrl) : undefined,
+            // Filled in below with a short-lived link from the server.
+            idPhotoUrl: undefined,
+            hasIdDocument: hasIdDocument(u),
             rejectionReasonCategory:
               typeof u.verificationReasonCategory === "string"
                 ? (u.verificationReasonCategory as RejectionReasonCategory)
@@ -270,6 +293,11 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
         });
 
       setVerifications(verificationRows);
+      void Promise.all(verificationRows.filter((row) => row.hasIdDocument).map(async (row) => [row.userId, await idDocumentLink(row.userId)] as const))
+        .then((links) => {
+          const byUser = new Map(links.filter(([, url]) => url));
+          if (byUser.size) setVerifications((rows) => rows.map((row) => (byUser.has(row.userId) ? { ...row, idPhotoUrl: byUser.get(row.userId) } : row)));
+        });
       finish("Users");
     }, failure("Users"));
 
@@ -589,6 +617,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     batch.set(doc(collection(db, "adminActivity")), { userName: reviewedBy, userAvatar: "AD", actorUid: options?.reviewedByUid || "", type: "Verification", description: `${decision} verification for ${target.userName}${note ? `: ${note}` : ""}`, targetId: target.userId, href: `/admin/users/${target.userId}`, createdAt: serverTimestamp() });
     batch.set(doc(collection(db, "adminNotifications")), { type: "verification", message: `${target.userName}: verification ${decision.toLowerCase()}`, actionRequired: false, read: false, meta: { path: `/admin/users/${target.userId}` }, createdAt: serverTimestamp() });
     await batch.commit();
+    await refreshPublicProfile(target.userId);
   };
 
   const reopenVerification = async (id: string) => {
@@ -602,6 +631,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
       idVerified: false,
       reopenedAt: new Date(),
     });
+    await refreshPublicProfile(target.userId);
     setVerifications((prev) => prev.map((verification) => verification.id === id ? { ...verification, status: "Pending", rejectionReasonNote: undefined, rejectionReasonCategory: undefined } : verification));
     await appendAdminActivityEvent({ userName: target.userName, userAvatar: target.userAvatar, description: "verification was reopened for review", timestamp: new Date().toISOString(), type: "Verification", href: "/admin/verifications", actionType: "verification-reopened", targetId: target.userId, where: "/admin/verifications" });
   };

@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { Loading } from "~/components/ui";
 import { useAuth } from "~/context/auth";
 import { db } from "~/lib/firebase";
+import { publicProfileRef } from "~/lib/publicProfiles";
 
 /**
  * Opened from an invite link or QR code (snowd://invite/<uid>). A shoveler's invite saves them to
@@ -21,7 +22,7 @@ export default function InviteLanding() {
       return;
     }
     void (async () => {
-      const snap = await getDoc(doc(db, "users", inviter)).catch(() => null);
+      const snap = await getDoc(publicProfileRef(inviter)).catch(() => null);
       const role = snap?.exists() ? (snap.data().role as string) : "";
       if (role === "operator") {
         // Customers keep the shoveler who invited them, ready to book.

@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
+import { hasIdDocument, hasTranscript } from "@/lib/verificationDocuments";
 
 const PAYMENT_OPTIONS = [
   { value: "card", label: "Card" },
@@ -50,9 +51,9 @@ const PROPERTY_SIZES: Record<string, string> = {
 const input = "mt-1 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-[var(--accent)]";
 
 /** Where the ID stands. Same rule as the app: "verified" also needs a photo on file. */
-function idState(profile: { verificationStatus?: string; idPhotoUrl?: string; idVerified?: boolean }) {
+function idState(profile: { verificationStatus?: string; idPhotoPath?: string; idPhotoUrl?: string; idVerified?: boolean }) {
   if (profile.verificationStatus === "rejected") return "rejected";
-  if (!profile.idPhotoUrl) return "missing";
+  if (!hasIdDocument(profile)) return "missing";
   if (profile.verificationStatus === "pending") return "pending";
   return profile.idVerified ? "verified" : "pending";
 }
@@ -228,7 +229,7 @@ export default function ProfilePage() {
   if (!profile) return null;
 
   const id = idState(profile);
-  const transcript = "studentTranscriptUrl" in profile && !!profile.studentTranscriptUrl;
+  const transcript = hasTranscript(profile as { studentTranscriptPath?: string; studentTranscriptUrl?: string });
   const verificationLabel = id === "verified" ? "Verified" : id === "rejected" ? "Action needed" : id === "pending" ? "In review" : "Needed";
   const startEditing = () => { resetForm(); setEditing(true); };
 

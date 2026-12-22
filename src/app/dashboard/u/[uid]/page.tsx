@@ -12,6 +12,7 @@ import { formatServiceAddress } from "@/lib/serviceLocations";
 import { SERVICE_LABELS, type ClientProfile, type OperatorProfile, type UserProfile } from "@/lib/types";
 import type { ProfileJob, ProfileReview } from "@/app/api/profiles/[uid]/route";
 import { doc, getDoc, updateDoc } from "firebase/firestore";
+import { getPublicProfile } from "@/lib/people";
 import { Briefcase, ChevronRight, House, MapPin, MessageSquare, Pencil, Snowflake } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -42,12 +43,13 @@ export default function PublicProfilePage() {
   useEffect(() => {
     if (!uid) return;
     let active = true;
-    getDoc(doc(db, "users", uid))
-      .then(snap => { if (active) setPerson(snap.exists() ? { ...(snap.data() as UserProfile), uid } : null); })
+    // Someone else's profile page shows their public profile; your own shows your full profile.
+    (me?.uid === uid ? getDoc(doc(db, "users", uid)).then(snap => snap.exists() ? snap.data() as UserProfile : null) : getPublicProfile(uid))
+      .then(found => { if (active) setPerson(found ? { ...(found as UserProfile), uid } : null); })
       .catch(error => console.error("Error fetching profile:", error))
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [uid]);
+  }, [uid, me?.uid]);
 
   useEffect(() => {
     if (!user || !isOperator) return;

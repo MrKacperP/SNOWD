@@ -36,7 +36,7 @@ test('failed proof never captures money and failed capture never completes work'
 });
 
 function actionFixture({ method = 'cash', payment = 'pending', uid = 'operator', status = 'in-progress' } = {}) {
-  const writes = [], exports = {};
+  const writes = [], recounts = [], exports = {};
   const job = { id: 'job', clientId: 'client', operatorId: 'operator', status, paymentMethod: method, paymentStatus: payment, revision: 7 };
   const tx = {
     get: async ref => ref === 'other-jobs' ? { docs: [] } : ({ exists: ref === 'jobs/job', id: 'job', data: () => ref === 'jobs/job' ? job : {} }),
@@ -47,12 +47,13 @@ function actionFixture({ method = 'cash', payment = 'pending', uid = 'operator',
     'firebase-admin/firestore': { FieldValue: { arrayUnion: (...v) => ({ arrayUnion: v }), arrayRemove: (...v) => ({ arrayRemove: v }), serverTimestamp: () => 'now' , increment: n => n } },
     '@/lib/firebaseAdmin': { getAdminDb: () => ({ doc: path => path, collection: () => ({ where: () => 'other-jobs' }), runTransaction: fn => fn(tx) }) },
     '@/lib/workOrders': {}, '@/lib/operatorDiscovery': {},
+    '@/lib/publicProfileServer': { recomputeCompletedJobs: async operatorId => { recounts.push(operatorId); } },
     '@/lib/operatorLocation': { approximateOperatorLocation: () => ({}) },
     '@/lib/travelEta': { calculateTravelEta: async () => ({ minutes: 12, source: 'estimate' }) },
     '@/lib/workOrderServer': { orderUser: async () => uid, validId: () => true, OrderError: Error, orderFailure: error => ({ error: error.message }), orderEvent: () => ({ recipient: 'client', message: 'Order updated' }) },
   };
     vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/app/api/jobs/action/route.ts', 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText, { exports, require: name => { if (name === '@/lib/emailNotifications') return { sendWorkOrderEmail: async () => ({ sent: true }) }; if (name in mocks) return mocks[name]; throw Error(name); } });
-  return { writes, run: () => exports.POST({ json: async () => ({ jobId: 'job', requestId: 'request', revision: 7, action: 'photo', completionPhotoUrl: 'data:image/jpeg;base64,cHJvb2Y=' }) }) };
+  return { writes, recounts, run: () => exports.POST({ json: async () => ({ jobId: 'job', requestId: 'request', revision: 7, action: 'photo', completionPhotoUrl: 'data:image/jpeg;base64,cHJvb2Y=' }) }) };
 }
 test('completion proof atomically closes cash work while preserving its payment record', async () => {
   for (const payment of ['pending', 'paid', 'refunded']) {
@@ -62,12 +63,16 @@ test('completion proof atomically closes cash work while preserving its payment 
     assert.equal(update.status, 'completed');
     assert.equal(update.completionTime, 'now');
     assert.equal(update.paymentStatus, undefined);
+    // The public "jobs done" count is recounted on the server, never written by the operator.
+    assert.deepEqual(f.recounts, ['operator']);
+    assert.equal(result.completedBy, undefined);
   }
 });
 test('card proof closes paid work and leaves uncaptured work available for recovery', async () => {
   for (const payment of ['held', 'paid']) {
     const f = actionFixture({ method: 'credit', payment }); await f.run();
     assert.equal(f.writes.find(w => w.path === 'jobs/job').data.status, payment === 'paid' ? 'completed' : undefined);
+    assert.deepEqual(f.recounts, payment === 'paid' ? ['operator'] : []);
   }
 });
 test('clients and jobs that have not started cannot be completed through photo upload', async () => {

@@ -1,5 +1,6 @@
 import { collection, getDocs, limit, query, where } from "firebase/firestore";
 import { useEffect, useState } from "react";
+import { PUBLIC_PROFILES } from "@/lib/publicProfile";
 import { db } from "./firebase";
 
 export type PriceKey = "small" | "medium" | "large" | "sidewalk" | "backyardPatio";
@@ -31,7 +32,8 @@ export function usePriceAdvice(me: { uid?: string; lat?: number | null; lng?: nu
   useEffect(() => {
     if (!me.uid) return;
     let active = true;
-    void getDocs(query(collection(db, "users"), where("role", "==", "operator"), limit(400)))
+    // Public profiles: prices and an approximate (about 1 km) service base are all this needs.
+    void getDocs(query(collection(db, PUBLIC_PROFILES), where("role", "==", "operator"), limit(400)))
       .then((snap) => {
         const here = Number.isFinite(me.lat) && Number.isFinite(me.lng) ? { lat: me.lat!, lng: me.lng! } : null;
         const radiusKm = 25;

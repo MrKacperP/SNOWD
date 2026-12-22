@@ -47,21 +47,12 @@ Updates only reach phones running a store build with the same app version (`expo
 
 Run these from `native/`:
 
-1. Sign in to Expo: `npx eas-cli@latest login`
-2. Link this folder to an Expo project. This writes the project ID into `app.json`: `npx eas-cli@latest init`
-3. Turn on updates. This writes `updates.url` into `app.json`: `npx eas-cli@latest update:configure`
-4. Copy the public app keys to EAS for cloud builds and updates. Copy only the `EXPO_PUBLIC_*` lines: the local `.env` also sets `IOS_BUNDLE_ID=ca.snowd.devtest` for test installs, which must not reach store builds.
-   ```bash
-   grep '^EXPO_PUBLIC_' .env > .env.eas
-   npx eas-cli@latest env:push production --path .env.eas
-   npx eas-cli@latest env:push preview --path .env.eas
-   rm .env.eas
-   ```
-5. Make the first iOS store build interactively, so EAS can create or reuse your Apple certificates:
-   `npx eas-cli@latest build --platform ios --profile production`
-   then `npx eas-cli@latest submit --platform ios --latest`
-6. Create a token at expo.dev → Account settings → Access tokens. Add it to GitHub → Settings → Secrets and variables → Actions as `EXPO_TOKEN`.
-7. Commit the `app.json` changes from steps 2–3.
+Already done: the Expo project (`lil_bolek/snowd`) is linked, and updates are on in `app.json` and `ios/SNOWD/Supporting/Expo.plist` (channel `production`). The workflow takes the app's public keys from https://www.snowd.ca/api/app-config, as App Store builds do, so nothing has to be copied to EAS.
+
+1. Create a token at expo.dev → Account settings → Access tokens. Add it to GitHub → Settings → Secrets and variables → Actions as `EXPO_TOKEN`.
+2. Ship one App Store build made from this setup. Builds made before it (2.0.0 build 104) have updates switched off and never download them.
+
+`runtimeVersion` follows the app version: an update only reaches store builds with the same version. Bump the version whenever native code, packages or permissions change, and ship a store build for it; JavaScript-only changes need no new build. Phones download an update when the app opens and show it on the next launch.
 
 From then on, pushes to `main` publish updates, and store builds run from the Actions tab.
 

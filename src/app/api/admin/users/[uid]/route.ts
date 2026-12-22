@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminAuth, getAdminDb } from '@/lib/firebaseAdmin';
+import { removePublicProfile, syncPublicProfileQuietly } from '@/lib/publicProfileServer';
 
 async function manage(request: NextRequest, context: { params: Promise<{ uid: string }> }) {
   const token = request.headers.get('authorization')?.replace(/^Bearer /, '');
@@ -27,6 +28,7 @@ async function manage(request: NextRequest, context: { params: Promise<{ uid: st
       try { await getAdminAuth().deleteUser(uid); }
       catch (error) { if ((error as { code?: string }).code !== 'auth/user-not-found') throw error; }
       await db.recursiveDelete(ref);
+      await removePublicProfile(uid, db);
     } else {
       const body = await request.json();
       const allowed = ['displayName', 'email', 'phone', 'bio', 'role', 'disabled'];
@@ -40,6 +42,7 @@ async function manage(request: NextRequest, context: { params: Promise<{ uid: st
       if (Object.keys(authUpdate).length) await getAdminAuth().updateUser(uid, authUpdate);
       if (body.disabled === true || body.role) await getAdminAuth().revokeRefreshTokens(uid);
       await ref.update({ ...body, updatedAt: now });
+      await syncPublicProfileQuietly(uid, db);
     }
     await db.collection('adminActivity').add({ actorUid: actor, actorRole: 'Admin', userName: caller.displayName || 'Admin', userAvatar: 'AD', type: 'User', targetId: uid, description: request.method === 'DELETE' ? 'deleted an account (job and payment history retained)' : 'updated an account', href: request.method === 'DELETE' ? '/admin/users' : `/admin/users/${uid}`, createdAt: now });
     return NextResponse.json({ success: true });

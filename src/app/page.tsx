@@ -8,6 +8,7 @@ import LandingFeedback from "@/components/LandingFeedback";
 import LandingNav from "@/components/LandingNav";
 import LandingSteps from "@/components/LandingSteps";
 import ScrollReveal from "@/components/ScrollReveal";
+import { iosAppUrl } from "@/lib/appStore";
 import { supportEmail } from "@/lib/mobilePolicies";
 import styles from "./landing.module.css";
 
@@ -117,8 +118,8 @@ export default function HomePage() {
               <Brand />
               <p>Local snow clearing, booked in a minute. Made for Canadian winters.</p>
             </div>
-            <nav aria-label="Homeowners"><h3>Homeowners</h3><Link href="/signup?role=client">Find a shoveler</Link><a href="#demo">Try the live demo</a><a href="#faq">Pricing &amp; payments</a><Link href="/android">Android early access</Link></nav>
-            <nav aria-label="Shovelers"><h3>Shovelers</h3><Link href="/signup?role=operator">Become a shoveler</Link><a href="#earn">How earning works</a><Link href="/android">Android early access</Link><Link href="/login">Shoveler log in</Link></nav>
+            <nav aria-label="Homeowners"><h3>Homeowners</h3><Link href="/signup?role=client">Find a shoveler</Link><a href="#demo">Try the live demo</a><a href="#faq">Pricing &amp; payments</a><a href={iosAppUrl}>iPhone app</a><Link href="/android">Android early access</Link></nav>
+            <nav aria-label="Shovelers"><h3>Shovelers</h3><Link href="/signup?role=operator">Become a shoveler</Link><a href="#earn">How earning works</a><a href={iosAppUrl}>iPhone app</a><Link href="/android">Android early access</Link><Link href="/login">Shoveler log in</Link></nav>
             <nav aria-label="Support"><h3>Support</h3><a href="#faq">Help centre</a><a href="#ask">Send feedback</a><a href={`mailto:${SUPPORT_EMAIL}`}>Contact us</a></nav>
           </div>
           <div className={styles.footerBottom}><span>© {new Date().getFullYear()} SNOWD. All rights reserved.</span><span><Link href="/login">Log in</Link> · <Link href="/signup?role=client">Sign up</Link></span></div>

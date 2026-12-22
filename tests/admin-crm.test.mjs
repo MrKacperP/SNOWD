@@ -41,7 +41,7 @@ function fixture({ role = 'admin', disabled = false, target = { role: 'client' }
     revokeRefreshTokens: async uid => events.push(['revoke', uid]),
     deleteUser: async uid => events.push(['authDelete', uid]),
   };
-  const modules = { 'next/server': { NextResponse: { json: (body, options) => ({ status: options?.status || 200, body }) } }, 'firebase-admin/firestore': { FieldValue: { serverTimestamp: () => 'timestamp' } }, '@/lib/firebaseAdmin': { getAdminDb: () => db, getAdminAuth: () => auth } };
+  const modules = { 'next/server': { NextResponse: { json: (body, options) => ({ status: options?.status || 200, body }) } }, 'firebase-admin/firestore': { FieldValue: { serverTimestamp: () => 'timestamp' } }, '@/lib/firebaseAdmin': { getAdminDb: () => db, getAdminAuth: () => auth }, '@/lib/publicProfileServer': { syncPublicProfileQuietly: async uid => events.push(['publicSync', uid]), removePublicProfile: async uid => events.push(['publicRemove', uid]) } };
   const account = load('src/app/api/admin/users/[uid]/route.ts', modules);
   const jobs = load('src/app/api/admin/jobs/[jobId]/route.ts', modules);
   const request = (method, body, token = 'token') => ({ method, headers: { get: () => token ? `Bearer ${token}` : null }, json: async () => body });
@@ -65,12 +65,15 @@ test('account suspension updates authentication and saved profile and revokes se
   assert.ok(f.events.some(e => e[0] === 'authUpdate' && e[2].disabled));
   assert.ok(f.events.some(e => e[0] === 'revoke'));
   assert.equal(f.records.get('users/target').disabled, true);
+  // A suspended account leaves discovery: its public profile is re-derived (and removed).
+  assert.deepEqual(f.events.filter(e => e[0] === 'publicSync').map(e => e[1]), ['target']);
 });
 test('deleting an account removes login and profile, preserving financial/job collections', async () => {
   const f = fixture(); assert.equal((await f.account('DELETE')).status, 200);
   assert.ok(f.events.some(e => e[0] === 'authDelete'));
   assert.deepEqual(f.events.filter(e => e[0] === 'delete').map(e => e[1]), ['users/target']);
   assert.ok(f.events.findIndex(e => e[0] === 'authDelete') < f.events.findIndex(e => e[0] === 'delete'));
+  assert.deepEqual(f.events.filter(e => e[0] === 'publicRemove').map(e => e[1]), ['target']);
 });
 test('administrator deletion is protected', async () => {
   const f = fixture({ target: { role: 'admin' } }); assert.equal((await f.account('DELETE')).status, 409); assert.equal(f.events.length, 0);

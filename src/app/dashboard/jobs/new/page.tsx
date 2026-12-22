@@ -9,6 +9,7 @@ import CompanyIdentity from "@/components/CompanyIdentity";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { doc, getDoc } from "firebase/firestore";
+import { getPublicProfile } from "@/lib/people";
 import { db } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
 import { ClientProfile, Job, OperatorProfile } from "@/lib/types";
@@ -47,14 +48,15 @@ export default function RepeatBookingPage() {
       const snap = await getDoc(doc(db, "jobs", id));
       if (!snap.exists()) throw new Error("Previous order not found.");
       const job = { ...snap.data(), id: snap.id } as Job;
+      // Public profiles: the size and services of a rebooking come from the previous order.
       const [op, customer] = await Promise.all([
-        getDoc(doc(db, "users", job.operatorId)),
-        getDoc(doc(db, "users", job.clientId)),
+        getPublicProfile(job.operatorId),
+        getPublicProfile(job.clientId),
       ]);
       if (active) {
         setPrevious(job);
-        setOperator({ ...op.data(), uid: op.id } as OperatorProfile);
-        setClient({ ...customer.data(), uid: customer.id } as ClientProfile);
+        setOperator({ ...op, uid: job.operatorId } as OperatorProfile);
+        setClient({ ...customer, uid: job.clientId } as unknown as ClientProfile);
       }
     })().catch((e) => {
       if (active) setError(e.message || "Could not load booking details.");

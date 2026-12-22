@@ -10,11 +10,13 @@ import {
   signInWithEmailAndPassword,
   deleteUser,
 } from "firebase/auth";
-import { arrayUnion, deleteDoc, doc, getDoc, onSnapshot, setDoc, updateDoc, serverTimestamp } from "firebase/firestore";
+import { arrayUnion, deleteDoc, doc, getDoc, onSnapshot, setDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db, isFirebaseConfigured } from "@/lib/firebase";
 import { UserProfile, ClientProfile, OperatorProfile } from "@/lib/types";
 import { isNativeApp, nativeSignIn, NativeAuth } from "@/lib/native";
 import { sendAdminNotif } from "@/lib/adminNotifications";
+import { syncOwnPublicProfile, writePresence } from "@/lib/people";
+import { stripeConnectFetch } from "@/lib/stripeConnectClient";
 
 interface AuthContextType {
   user: User | null;
@@ -57,8 +59,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const uid = user?.uid;
   useEffect(() => {
     if (!uid || typeof document === "undefined") return;
-    const ref = doc(db, "users", uid);
-    const beat = (online: boolean) => void updateDoc(ref, { isOnline: online, lastSeen: serverTimestamp() }).catch(() => {});
+    // Written to presence/{uid}: the profile itself is private, so others can't read it there.
+    const beat = (online: boolean) => void writePresence(uid, online);
     let timer: ReturnType<typeof setInterval> | undefined;
     const sync = () => {
       clearInterval(timer);
@@ -114,6 +116,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             (docSnap) => {
               if (docSnap.exists()) {
                 setProfile(docSnap.data() as UserProfile);
+                // Keep what others see (publicProfiles) in step with this private profile.
+                syncOwnPublicProfile(firebaseUser.uid, docSnap.data());
               } else {
                 setProfile(null);
               }
@@ -228,6 +232,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Remove the private profile before Auth deletion while the user's credentials
     // still authorize the Firestore delete.
     await deleteDoc(doc(db, "users", user.uid));
+    // With the private profile gone, the server removes the public one too.
+    await stripeConnectFetch("/api/public-profile/sync", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {});
     await deleteUser(user);
     setUser(null);
     setProfile(null);

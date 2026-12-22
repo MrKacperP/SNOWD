@@ -1,8 +1,9 @@
-import { collection, doc, getDoc, onSnapshot, orderBy, query, where } from "firebase/firestore";
+import { collection, doc, onSnapshot, orderBy, query, where } from "firebase/firestore";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Chat, ChatMessage, Job, OperatorProfile } from "@/lib/types";
 import { dateMillis } from "@/lib/workOrders";
 import { db } from "./firebase";
+import { fetchContacts, getPublicProfile } from "./publicProfiles";
 
 export type Person = Partial<OperatorProfile> & { uid: string; displayName: string };
 
@@ -148,18 +149,24 @@ export function useChat(chatId?: string) {
 
 const peopleCache = new Map<string, Person>();
 
-/** Public profile info (name, photo, business) for the other people in chats and orders. */
+/**
+ * Public profile info (name, photo, business) for the other people in chats and orders, plus the
+ * phone number of people you have work orders with. Profiles are private: this reads the
+ * server-written public profile and asks the server for contact details.
+ */
 export function usePeople(uids: string[]) {
   const key = useMemo(() => [...new Set(uids.filter(Boolean))].sort().join(","), [uids]);
   const [people, setPeople] = useState<Record<string, Person>>({});
   useEffect(() => {
     let active = true;
     const ids = key ? key.split(",") : [];
+    const missing = ids.filter((uid) => !peopleCache.has(uid));
+    const contacts = fetchContacts(missing);
     Promise.all(
       ids.map(async (uid) => {
         if (peopleCache.has(uid)) return peopleCache.get(uid)!;
-        const snap = await getDoc(doc(db, "users", uid)).catch(() => null);
-        const person = { uid, displayName: "SNOWD member", ...(snap?.exists() ? snap.data() : {}) } as Person;
+        const [profile, contact] = await Promise.all([getPublicProfile(uid).catch(() => null), contacts.then((all) => all[uid])]);
+        const person = { uid, displayName: "SNOWD member", ...(profile || {}), ...(contact?.phone ? { phone: contact.phone } : {}) } as Person;
         peopleCache.set(uid, person);
         return person;
       }),

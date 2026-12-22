@@ -78,6 +78,7 @@ export function isClientWithinOperatorRadius(client: ClientProfile, operator: Op
   return distance <= radius;
 }
 
-export function canAcceptPlatformPayments(operator: Pick<OperatorProfile, "stripeConnectAccountId" | "stripeAccountStatus">): boolean {
-  return Boolean(operator.stripeConnectAccountId && operator.stripeAccountStatus === "connected");
+/** Public profiles carry `acceptsCard` instead of the private Stripe account fields. */
+export function canAcceptPlatformPayments(operator: Pick<OperatorProfile, "stripeConnectAccountId" | "stripeAccountStatus" | "acceptsCard">): boolean {
+  return operator.acceptsCard === true || Boolean(operator.stripeConnectAccountId && operator.stripeAccountStatus === "connected");
 }

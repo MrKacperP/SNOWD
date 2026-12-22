@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { FieldPath, FieldValue } from 'firebase-admin/firestore';
 import { requireAdministrator } from '@/lib/admin/server';
-import { getAdminAuth } from '@/lib/firebaseAdmin';
+import { getAdminAuth, getAdminStorage } from '@/lib/firebaseAdmin';
+import { syncPublicProfileQuietly } from '@/lib/publicProfileServer';
+import { hasIdDocument, verificationDocumentPath } from '@/lib/verificationDocuments';
 import { DEFAULT_POLICY, validatePolicy } from '@/lib/admin/pricing';
 import { OrderError, orderFailure, validId } from '@/lib/workOrderServer';
 
@@ -23,7 +25,14 @@ export async function GET(request: NextRequest) {
       const snap = await db.doc(`${name}/${id}`).get();
       if (!snap.exists) throw new OrderError('Record not found.', 404);
       const messages = section === 'support' ? (await snap.ref.collection('messages').orderBy('createdAt', 'desc').limit(100).get()).docs.map(d => ({ ...d.data(), id: d.id })).reverse() : undefined;
-      return NextResponse.json({ item: { ...snap.data(), id: snap.id }, messages });
+      const item: Record<string, unknown> = { ...snap.data(), id: snap.id };
+      // IDs are stored as private Storage paths; staff get a ten-minute link to view them.
+      if (name === 'users') {
+        const path = verificationDocumentPath(id, 'id', item);
+        delete item.idPhotoUrl;
+        if (path) item.idPhotoUrl = await getAdminStorage().bucket().file(path).getSignedUrl({ version: 'v4', action: 'read', expires: Date.now() + 10 * 60_000 }).then(([url]) => url).catch(() => undefined);
+      }
+      return NextResponse.json({ item, messages });
     }
     let query = db.collection(name).orderBy(FieldPath.documentId()).limit(51);
     if (section === 'verifications') query = query.where('verificationStatus', '==', 'pending');
@@ -72,7 +81,7 @@ export async function POST(request: NextRequest) {
       if (body.action === 'verification') {
         if (!['approved', 'rejected'].includes(body.decision)) throw new OrderError('Choose approve or reject.', 400);
         const ref = db.doc(`users/${id}`), user = (await tx.get(ref)).data();
-        if (!user?.idPhotoUrl) throw new OrderError('No identity document was submitted.', 409);
+        if (!hasIdDocument(user)) throw new OrderError('No identity document was submitted.', 409);
         const approved = body.decision === 'approved';
         const note = approved ? '' : text(body.note);
         tx.update(ref, { verificationStatus: body.decision, idVerified: approved, accountApproved: approved, approvedAt: approved ? now : null, rejectedAt: approved ? null : now, approvedByAdmin: approved ? profile.displayName || 'Admin' : null, reviewedByAdminUid: uid, verificationReasonCategory: approved ? null : 'other', verificationNote: note });
@@ -111,6 +120,8 @@ export async function POST(request: NextRequest) {
       tx.set(db.collection('adminActivity').doc(), { actorUid: uid, userName: profile.displayName || 'Admin', actorRole: 'Admin', type: body.action.startsWith('support') ? 'Support' : body.action === 'verification' ? 'Verification' : 'User', description: body.action, targetId, changes: body.action === 'pricing' ? body.policy : body.decision || body.status || null, createdAt: now });
       return response;
     });
+    // A verification decision changes the public "verified" badge and discovery.
+    if (body.action === 'verification') await syncPublicProfileQuietly(body.id, db);
     return NextResponse.json({ success: true, ...result });
   } catch (error) { return orderFailure(error); }
 }

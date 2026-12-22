@@ -1,10 +1,9 @@
-import { collection, getDocs, query, where } from "firebase/firestore";
 import { useCallback, useEffect, useState } from "react";
 import { calculateServicePrice, quoteMarketplace } from "@/lib/marketplacePricing";
 import { canAcceptPlatformPayments, getDistanceKm, isClientWithinOperatorRadius, isOperatorPublic } from "@/lib/operatorDiscovery";
 import type { ClientProfile, OperatorProfile } from "@/lib/types";
 import type { Profile } from "~/context/auth";
-import { db } from "./firebase";
+import { listPublicOperators } from "./publicProfiles";
 
 export type NearbyOperator = OperatorProfile & { distanceKm: number | null; servesYou: boolean };
 
@@ -17,9 +16,8 @@ export function useOperators(profile: Profile) {
     setLoading(true);
     setError("");
     try {
-      const snap = await getDocs(query(collection(db, "users"), where("role", "==", "operator")));
-      const list = snap.docs
-        .map((d) => ({ ...d.data(), uid: d.id }) as OperatorProfile)
+      // Operators' public profiles: their private profiles can't be read by customers.
+      const list = (await listPublicOperators())
         .filter((o) => o.onboardingComplete !== false && isOperatorPublic(o))
         .map((o) => ({
           ...o,
@@ -41,7 +39,7 @@ export function useOperators(profile: Profile) {
 }
 
 /** What the client pays for their saved property and services with this operator. */
-export function quoteFor(operator: Pick<OperatorProfile, "pricing" | "stripeConnectAccountId" | "stripeAccountStatus">, profile: Profile, services?: string[], policy?: import("@/lib/admin/pricing").MarketplacePolicy) {
+export function quoteFor(operator: Pick<OperatorProfile, "pricing" | "stripeConnectAccountId" | "stripeAccountStatus" | "acceptsCard">, profile: Profile, services?: string[], policy?: import("@/lib/admin/pricing").MarketplacePolicy) {
   const size = (profile?.propertyDetails?.propertySize || "medium") as "small" | "medium" | "large";
   const chosen = services?.length ? services : profile?.propertyDetails?.serviceTypes || ["driveway"];
   const base = calculateServicePrice(operator.pricing, chosen, size);

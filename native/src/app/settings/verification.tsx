@@ -5,7 +5,7 @@ import { isOperatorPublic } from "@/lib/operatorDiscovery";
 import type { OperatorProfile } from "@/lib/types";
 import { Badge, Button, Card, Icon, Notice, Screen } from "~/components/ui";
 import { useAuth } from "~/context/auth";
-import { idState, useVerificationUpload } from "~/lib/verification";
+import { idState, useVerificationDocument, useVerificationUpload } from "~/lib/verification";
 import { colors, radius, space, type } from "~/lib/theme";
 
 const isPdf = (url: string) => /\.pdf|application%2Fpdf/i.test(url);
@@ -18,7 +18,10 @@ export default function VerificationSettings() {
   const state = idState(profile);
   const { busy, error, failed, uploadId, uploadTranscript } = useVerificationUpload();
   const isPublic = operator && isOperatorPublic(profile as OperatorProfile);
-  const transcript = profile?.studentTranscriptUrl || "";
+  const transcript = profile?.studentTranscriptPath || profile?.studentTranscriptUrl || "";
+  // Files are private: previews use a short-lived link from the server.
+  const idFile = useVerificationDocument("id", profile?.idPhotoPath || profile?.idPhotoUrl);
+  const transcriptFile = useVerificationDocument("transcript", transcript);
 
   const idBadge =
     state === "verified" ? <Badge label="Verified" tone="green" /> : state === "rejected" ? <Badge label="Rejected" tone="red" /> : state === "pending" ? <Badge label="Pending review" tone="orange" /> : <Badge label="Not submitted" />;
@@ -59,7 +62,7 @@ export default function VerificationSettings() {
               <Text style={{ color: colors.danger, fontSize: 15 }}>{profile.verificationNote}</Text>
             </View>
           ) : null}
-          {profile?.idPhotoUrl && !isPdf(profile.idPhotoUrl) ? <Image source={{ uri: profile.idPhotoUrl }} style={{ width: "100%", aspectRatio: 1.6, borderRadius: radius.md, backgroundColor: colors.surfaceAlt }} contentFit="cover" /> : null}
+          {idFile && !isPdf(idFile.path) && idFile.contentType !== "application/pdf" ? <Image source={{ uri: idFile.url }} style={{ width: "100%", aspectRatio: 1.6, borderRadius: radius.md, backgroundColor: colors.surfaceAlt }} contentFit="cover" /> : null}
           {state !== "verified" ? (
             <Button title={state === "rejected" ? "Upload a new ID photo" : state === "pending" ? "Replace photo" : "Upload ID photo"} icon="camera.fill" loading={busy === "id"} disabled={!!busy} onPress={() => void uploadId()} />
           ) : null}
@@ -84,7 +87,7 @@ export default function VerificationSettings() {
               ? "Thanks. Once SNOWD confirms you’re a student, the Student badge appears on your profile."
               : "A photo of your transcript, latest report card or student card adds a Student badge to your profile, so customers can see you’re a student."}
           </Text>
-          {transcript && !isPdf(transcript) ? <Image source={{ uri: transcript }} style={{ width: "100%", aspectRatio: 0.8, borderRadius: radius.md, backgroundColor: colors.surfaceAlt }} contentFit="cover" /> : null}
+          {transcriptFile && !isPdf(transcriptFile.path) && transcriptFile.contentType !== "application/pdf" ? <Image source={{ uri: transcriptFile.url }} style={{ width: "100%", aspectRatio: 0.8, borderRadius: radius.md, backgroundColor: colors.surfaceAlt }} contentFit="cover" /> : null}
           {transcript && isPdf(transcript) ? (
             <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               <Icon name="doc.fill" size={16} color={colors.muted} />

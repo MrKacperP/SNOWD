@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, House, Shovel } from "lucide-react";
+import { iosAppUrl } from "@/lib/appStore";
 import styles from "@/app/landing.module.css";
 
 const ROTATE_MS = 5000;
@@ -70,6 +71,7 @@ export default function LandingHero() {
           <div className={styles.heroActions}>
             <Link href={`/signup?role=${slide.role}`} className={`${styles.primary} action-shine`}>{slide.cta}<ArrowRight size={18} aria-hidden="true" /></Link>
             <a href={slide.href} className={styles.secondary}>{slide.secondary}<ArrowUpRight size={17} aria-hidden="true" /></a>
+            <a href={iosAppUrl} className={styles.secondary}>Get the iPhone app<ArrowUpRight size={17} aria-hidden="true" /></a>
           </div>
         </div>
       </div>

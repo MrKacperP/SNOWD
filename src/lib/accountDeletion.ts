@@ -87,6 +87,9 @@ export async function fulfilAccountDeletion({ db, auth, bucket, uid, actorUid, r
   try {
     try { await auth.updateUser(uid, { disabled: true }); await auth.revokeRefreshTokens(uid); }
     catch (error) { if ((error as { code?: string }).code !== "auth/user-not-found") throw error; }
+    // Take the account out of discovery and presence straight away (both are server-owned copies).
+    await db.doc(`publicProfiles/${uid}`).delete();
+    await db.doc(`presence/${uid}`).delete();
     const frozenReview = await deletionReview(db, auth, uid);
     if (frozenReview.activeJobs.length || frozenReview.openClaims.length) throw new DeletionError("A new job or claim appeared during review. Resolve it before retrying.");
     // Exact UID prefixes with a trailing slash cannot touch another user's files.
@@ -106,7 +109,11 @@ export async function fulfilAccountDeletion({ db, auth, bucket, uid, actorUid, r
       const remaining = await db.collection("reviews").where("revieweeId", "==", reviewee).get();
       const ratings = remaining.docs.map(doc => doc.data().rating).filter((rating): rating is number => typeof rating === "number" && rating >= 1 && rating <= 5);
       const target = db.doc(`users/${reviewee}`);
-      if ((await target.get()).exists) await target.update({ rating: ratings.length ? ratings.reduce((total, rating) => total + rating, 0) / ratings.length : 0, reviewCount: ratings.length });
+      const aggregate = { rating: ratings.length ? ratings.reduce((total, rating) => total + rating, 0) / ratings.length : 0, reviewCount: ratings.length };
+      if ((await target.get()).exists) await target.update(aggregate);
+      // The public profile mirrors these two server-owned fields.
+      const published = db.doc(`publicProfiles/${reviewee}`);
+      if ((await published.get()).exists) await published.update(aggregate);
     }
     await db.recursiveDelete(db.doc(`supportChats/support_${uid}`));
     await db.recursiveDelete(db.doc(`userBlocks/${uid}`));
