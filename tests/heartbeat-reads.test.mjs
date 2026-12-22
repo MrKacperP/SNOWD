@@ -26,12 +26,16 @@ function mount(jobCount, auth) {
   const firestore = {
     collection: (_, name) => ({ name }), doc: (_, name, id) => ({ name, id }), where: field => ({ field }),
     query: (source, filter) => ({ ...source, ...filter }),
-    getDoc: async () => { stats.reads++; return { data: () => ({ businessName: 'Op' }) }; },
     onSnapshot: (source, next) => { stats.attached++; stats.reads += docs.length; stats.fields.push(source.field); next({ docs }); return () => { stats.stopped++; }; },
+  };
+  // Each public profile is one read; a contacts request makes the server read too.
+  const people = {
+    getPublicProfile: async () => { stats.reads++; return { businessName: 'Op' }; },
+    fetchContacts: async () => { stats.reads++; return {}; },
   };
   const exports = {}, code = ts.transpileModule(read('src/hooks/useWorkOrders.ts'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
   vm.runInNewContext(code, { exports, Promise, Set, Object, require: name => ({
-    react, 'firebase/firestore': firestore, '@/lib/firebase': { db: {} }, '@/context/AuthContext': { useAuth: () => auth }, '@/lib/types': {},
+    react, 'firebase/firestore': firestore, '@/lib/firebase': { db: {} }, '@/lib/people': people, '@/context/AuthContext': { useAuth: () => auth }, '@/lib/types': {},
   })[name] });
   const render = async () => { do { dirty = false; hook = effect = 0; exports.useWorkOrders();
     for (const s of slots) if (s.run) { s.cleanup?.(); s.cleanup = s.fn(); s.run = false; }
