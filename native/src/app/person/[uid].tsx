@@ -2,9 +2,11 @@ import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { doc, getDoc } from "firebase/firestore";
 import { useEffect, useMemo, useState } from "react";
 import { Linking, Text, View } from "react-native";
+import { useSharedValue } from "react-native-reanimated";
 import { dateMillis, isOpenOrder, orderLabel, orderNumber } from "@/lib/workOrders";
+import { MeltAvatar } from "~/components/MeltAvatar";
 import { TabHeader } from "~/components/TabHeader";
-import { Avatar, Button, Group, Loading, Row, Screen, SectionTitle } from "~/components/ui";
+import { Button, Group, Loading, Row, Screen, SectionTitle } from "~/components/ui";
 import { useAuth } from "~/context/auth";
 import { personName, useJobs, type Person } from "~/lib/data";
 import { db } from "~/lib/firebase";
@@ -19,6 +21,7 @@ export default function PersonScreen() {
   const uid = user?.uid || "";
   const [person, setPerson] = useState<(Person & { createdAt?: unknown; phone?: string; city?: string; province?: string }) | null>(null);
   const [loading, setLoading] = useState(true);
+  const scrollY = useSharedValue(0);
   const { jobs } = useJobs(uid, profile?.role);
   const safety = useSafety();
   const blocked = useBlocked(personId || "");
@@ -43,12 +46,10 @@ export default function PersonScreen() {
   return (
     <>
       <Stack.Screen options={{ headerShown: false, title: name }} />
-      <Screen contentInsetAdjustmentBehavior="never" contentStyle={{ padding: 0, gap: space.lg }}>
+      <Screen scrollY={scrollY} contentInsetAdjustmentBehavior="never" contentStyle={{ padding: 0, gap: space.lg }}>
         <TabHeader title="Profile" onBack={() => (router.canGoBack() ? router.back() : router.replace("/messages"))}>
           <View style={{ alignItems: "center", gap: 6, paddingBottom: space.sm }}>
-            <View style={{ borderWidth: 4, borderColor: "rgba(255,255,255,0.95)", borderRadius: 60 }}>
-              <Avatar uri={person?.logoUrl || person?.avatar} name={name} size={96} />
-            </View>
+            <MeltAvatar scrollY={scrollY} uri={person?.logoUrl || person?.avatar} name={name} size={96} />
             <Text style={{ color: "#fff", fontSize: 24, fontWeight: "800", textAlign: "center", marginTop: 6 }}>{name}</Text>
             <Text style={{ color: "rgba(255,255,255,0.85)", fontSize: 15 }}>
               {[person?.role === "operator" ? "Shoveler" : "Customer", place, since ? `Member since ${new Date(since).getFullYear()}` : ""].filter(Boolean).join(" · ")}

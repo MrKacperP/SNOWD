@@ -4,11 +4,13 @@ import { Stack, useRouter } from "expo-router";
 import { doc, updateDoc } from "firebase/firestore";
 import { useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { MeltAvatar } from "~/components/MeltAvatar";
 import { TabHeader } from "~/components/TabHeader";
 import { canAcceptPlatformPayments } from "@/lib/operatorDiscovery";
 import type { OperatorProfile } from "@/lib/types";
-import { Avatar, Button, Group, Icon, Row, Screen, SectionTitle, SwipeTabs } from "~/components/ui";
+import { Button, Group, Icon, Row, Screen, SectionTitle, SwipeTabs } from "~/components/ui";
 import { useAuth } from "~/context/auth";
 import { useJobs } from "~/lib/data";
 import { useLiveHeaderTone } from "~/lib/headerTone";
@@ -33,6 +35,7 @@ export default function Profile() {
   const tone = useLiveHeaderTone(jobs, uid);
   const operator = profile?.role === "operator";
   const [photoBusy, setPhotoBusy] = useState(false);
+  const scrollY = useSharedValue(0);
   const insets = useSafeAreaInsets();
   const go = (path: string) => router.push(path);
 
@@ -106,7 +109,7 @@ export default function Profile() {
     <>
       <Stack.Screen options={{ headerShown: false }} />
       <SwipeTabs tab="/profile">
-        <Screen contentInsetAdjustmentBehavior="never" contentStyle={{ padding: 0, gap: space.lg, paddingBottom: insets.bottom + 90 }}>
+        <Screen scrollY={scrollY} contentInsetAdjustmentBehavior="never" contentStyle={{ padding: 0, gap: space.lg, paddingBottom: insets.bottom + 90 }}>
           {/* Centred: photo, name, city, role and join year. Tap the photo to change it. Shovelers get a stats card. */}
           <TabHeader
             tone={tone}
@@ -129,12 +132,11 @@ export default function Profile() {
           >
             <View style={{ alignItems: "center", gap: 6, paddingBottom: space.sm }}>
               <Pressable accessibilityRole="button" onPress={operator ? () => go("/settings/branding") : changePhoto} disabled={photoBusy} accessibilityLabel={operator ? "Change business logo" : "Change profile photo"}>
-                <View style={styles.photoRing}>
-                  <Avatar uri={(operator && profile?.logoUrl) || profile?.avatar} name={name} size={104} />
-                </View>
-                <View style={styles.camera}>
-                  <Icon name={photoBusy ? "arrow.up" : "camera.fill"} size={14} color="#fff" />
-                </View>
+                <MeltAvatar scrollY={scrollY} uri={(operator && profile?.logoUrl) || profile?.avatar} name={name} size={104}>
+                  <View style={styles.camera}>
+                    <Icon name={photoBusy ? "arrow.up" : "camera.fill"} size={14} color="#fff" />
+                  </View>
+                </MeltAvatar>
               </Pressable>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 }}>
                 <Text style={styles.name} numberOfLines={2}>{name}</Text>
@@ -238,7 +240,6 @@ export default function Profile() {
 }
 
 const styles = StyleSheet.create({
-  photoRing: { borderWidth: 4, borderColor: "rgba(255,255,255,0.95)", borderRadius: 60 },
   camera: { position: "absolute", right: 2, bottom: 2, width: 32, height: 32, borderRadius: 16, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "#fff" },
   name: { flexShrink: 1, textAlign: "center", fontSize: 24, lineHeight: 27, fontWeight: "800", color: "#fff" },
   meta: { fontSize: 15, lineHeight: 20, color: brand.onBlueSoft },
