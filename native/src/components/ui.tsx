@@ -87,6 +87,7 @@ export function usePenguinRefresh(onRefresh?: () => unknown, scrollY?: SharedVal
   const armed = useSharedValue(false);
   const busy = useSharedValue(0);
   const tick = () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+  const canRefresh = !!onRefresh;
   const scroll = useAnimatedScrollHandler({
     onBeginDrag: (e) => {
       // Pages under a title bar rest at a negative offset; learn it, but not while the page is held open.
@@ -99,7 +100,7 @@ export function usePenguinRefresh(onRefresh?: () => unknown, scrollY?: SharedVal
       const distance = (edgeToEdge ? 0 : (rest.value ?? 0)) - e.contentOffset.y;
       dist.value = Math.max(0, distance);
       pull.value = Math.max(0, Math.min(1, distance / PULL));
-      if (distance > PULL && !armed.value) {
+      if (canRefresh && distance > PULL && !armed.value) {
         armed.value = true;
         scheduleOnRN(tick);
       } else if (distance < 12) armed.value = false;
@@ -118,7 +119,8 @@ export function usePenguinRefresh(onRefresh?: () => unknown, scrollY?: SharedVal
       setRefreshing(false);
     }
   };
-  if (!onRefresh) return { scrollProps: {}, indicator: null, refreshing };
+  // A page can follow its scroll position without having anything to refresh.
+  if (!onRefresh) return { scrollProps: scrollY ? { onScroll: scroll, scrollEventThrottle: 16 } : {}, indicator: null, refreshing };
   return {
     refreshing,
     scrollProps: {
