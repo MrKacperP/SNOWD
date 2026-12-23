@@ -28,9 +28,11 @@ function Layer({ name, size, x = 0, mirrored }: { name: keyof typeof LAYERS; siz
 
 /**
  * The SNOWD penguin, furry and alive: it breathes, blinks and looks around. `hop` bounces on the
- * spot while something loads; `happy` throws its flippers up with an open beak. Purely decorative.
+ * spot while something loads; `happy` throws its flippers up with an open beak. `face` is the feeling
+ * in its eyes and beak: `curious` peeks around wide-eyed (waiting), `hello` lights up and smiles (welcome).
+ * Purely decorative.
  */
-export function FuzzyPenguin({ size, pose = "idle", style }: { size: number; pose?: "idle" | "hop" | "happy"; style?: StyleProp<ViewStyle> }) {
+export function FuzzyPenguin({ size, pose = "idle", face = "calm", style }: { size: number; pose?: "idle" | "hop" | "happy"; face?: "calm" | "curious" | "hello"; style?: StyleProp<ViewStyle> }) {
   const reduce = useReducedMotion();
   const breath = useSharedValue(0);
   const lids = useSharedValue(1);
@@ -39,16 +41,27 @@ export function FuzzyPenguin({ size, pose = "idle", style }: { size: number; pos
   const hop = useSharedValue(0);
   const cheer = useSharedValue(0);
   const flap = useSharedValue(0);
+  const wide = useSharedValue(1);
+  const smile = useSharedValue(0);
+
+  useEffect(() => {
+    smile.value = face === "hello" ? 1 : 0;
+    const open = face === "calm" ? 1 : 1.1;
+    // Saying hello, the eyes pop before they settle.
+    wide.value = reduce ? open : face === "hello" ? withSequence(withTiming(1.24, { duration: 140 }), withSpring(open, { damping: 9, stiffness: 180 })) : withTiming(open, { duration: 200 });
+  }, [face, reduce, wide, smile]);
 
   useEffect(() => {
     if (reduce) return;
-    const glance = (x: number, wait: number) => withDelay(wait, withTiming(x, { duration: 420, easing: Easing.inOut(Easing.cubic) }));
+    // Peeking, it looks around twice as fast.
+    const pace = face === "curious" ? 0.45 : 1;
+    const glance = (x: number, wait: number) => withDelay(wait * pace, withTiming(x, { duration: face === "curious" ? 290 : 420, easing: Easing.inOut(Easing.cubic) }));
     const blink = (wait: number) => [withDelay(wait, withTiming(0.06, { duration: 80 })), withTiming(1, { duration: 130 })];
     breath.value = withRepeat(withTiming(1, { duration: 1500, easing: soft }), -1, true);
     lids.value = withRepeat(withSequence(...blink(1300), ...blink(2600), ...blink(120)), -1);
     lookX.value = withRepeat(withSequence(glance(-1, 900), glance(1, 1100), glance(0, 1000)), -1);
     lookY.value = withRepeat(withSequence(glance(0.5, 1500), glance(-0.8, 1700), glance(0, 900)), -1);
-  }, [reduce, breath, lids, lookX, lookY]);
+  }, [reduce, face, breath, lids, lookX, lookY]);
 
   useEffect(() => {
     cheer.value = reduce ? (pose === "happy" ? 1 : 0) : withSpring(pose === "happy" ? 1 : 0, { mass: 1, damping: 14, stiffness: 160 });
@@ -65,11 +78,11 @@ export function FuzzyPenguin({ size, pose = "idle", style }: { size: number; pos
     const squash = Math.min(0, hop.value) * 0.2 + interpolate(breath.value, [0, 1], [-0.006, 0.014]);
     return { transform: [{ translateY: -Math.max(0, hop.value) * size * 0.16 }, { rotate: `${lookX.value * 2.5}deg` }, { scaleX: 1 - squash * 0.7 }, { scaleY: 1 + squash }] };
   });
-  const eyes = useAnimatedStyle(() => ({ transform: [{ translateX: lookX.value * size * 0.024 }, { translateY: lookY.value * size * 0.014 }, { scaleY: lids.value }] }));
+  const eyes = useAnimatedStyle(() => ({ transform: [{ translateX: lookX.value * size * 0.024 }, { translateY: lookY.value * size * 0.014 }, { scale: wide.value }, { scaleY: lids.value }] }));
   // The beak sticks out further than the eyes, so it travels further: that's what turns the head.
   const beak = useAnimatedStyle(() => ({ transform: [{ translateX: lookX.value * size * 0.034 }, { translateY: lookY.value * size * 0.018 }] }));
-  const closed = useAnimatedStyle(() => ({ opacity: cheer.value > 0.4 ? 0 : 1 }));
-  const open = useAnimatedStyle(() => ({ opacity: cheer.value > 0.4 ? 1 : 0 }));
+  const closed = useAnimatedStyle(() => ({ opacity: cheer.value > 0.4 || smile.value ? 0 : 1 }));
+  const open = useAnimatedStyle(() => ({ opacity: cheer.value > 0.4 || smile.value ? 1 : 0 }));
   const left = useAnimatedStyle(() => ({ transform: [{ rotate: `${cheer.value * 112 + flap.value * 16}deg` }] }));
   const right = useAnimatedStyle(() => ({ transform: [{ rotate: `${-cheer.value * 112 - flap.value * 16}deg` }] }));
 
