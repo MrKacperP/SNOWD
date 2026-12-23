@@ -4,14 +4,16 @@ import * as Google from "expo-auth-session/providers/google";
 import { Image } from "expo-image";
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView, KeyboardStickyView } from "react-native-keyboard-controller";
-import Animated, { Easing, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withRepeat, withSequence, withTiming } from "react-native-reanimated";
+import Animated, { Easing, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { scheduleOnRN } from "react-native-worklets";
 import Svg, { Path } from "react-native-svg";
 import { WORDMARK } from "~/components/brand";
-import { FuzzyPenguin } from "~/components/FuzzyPenguin";
+import { FUZZY_RATIO, FuzzyPenguin } from "~/components/FuzzyPenguin";
 import { BigButton, ScalePress } from "~/components/kit";
+import { PenguinCloseUp, useCloseUp } from "~/components/PenguinCloseUp";
 import { Icon, Notice } from "~/components/ui";
 import { friendlyAuthError, useAuth } from "~/context/auth";
 import { nativeGoogleSignIn } from "~/lib/nativeGoogle";
@@ -115,47 +117,45 @@ export default function Login() {
     else setStage("welcome");
   };
 
-  const { width, height } = useWindowDimensions();
-  const cover = Math.hypot(width, height);
-  // Where the form's small penguin sits (28 pt below the safe area, 60 pt tall), so the flying one becomes it.
-  const landY = insets.top + 58;
-  const [fromY, setFromY] = useState(height - 140);
+  // The welcome penguin's close-up spot, and the top of the form (60 pt tall, centred 58 pt below the safe area) where it shrinks to.
+  const { size, left, top } = useCloseUp();
   const [flying, setFlying] = useState(false);
   const fly = useSharedValue(0);
   const veil = useSharedValue(0);
-  const circle = useAnimatedStyle(() => ({
-    opacity: veil.value,
-    transform: [{ translateY: interpolate(fly.value, [0, 1], [fromY, landY]) }, { scale: interpolate(fly.value, [0, 1], [28 / cover, 1]) }],
-  }));
+  const sheet = useAnimatedStyle(() => ({ opacity: veil.value * interpolate(fly.value, [0, 0.08], [0, 1], "clamp") }));
   const bird = useAnimatedStyle(() => ({
     opacity: veil.value,
-    transform: [{ translateY: interpolate(fly.value, [0, 1], [fromY, landY]) }, { scale: interpolate(fly.value, [0, 0.6, 1], [0.4, 1.1, 0.47]) }, { rotate: `${interpolate(fly.value, [0, 0.5, 1], [0, -8, 0])}deg` }],
+    transform: [{ translateY: interpolate(fly.value, [0, 1], [0, insets.top + 58 - (top + (size * FUZZY_RATIO) / 2)]) }, { scale: interpolate(fly.value, [0, 1], [1, 60 / (size * FUZZY_RATIO)]) }],
   }));
 
-  /** Opens the form. The penguin leaves the button you pressed, rises to the top and its blue fills the page. */
-  const begin = (next: "signin" | "signup", buttonY: number) => {
+  /** Opens the form: the page turns blank while the big penguin shrinks to the top of it, then the form shows through. */
+  const begin = (next: "signin" | "signup") => {
+    if (flying) return;
     setMode(next);
     setStep("email");
     setError("");
     setNotice("");
     if (reduce) return setStage("form");
-    setFromY(buttonY);
-    setFlying(true);
     fly.value = 0;
     veil.value = 1;
-    fly.value = withTiming(1, { duration: 650, easing: Easing.inOut(Easing.cubic) });
-    setTimeout(() => {
-      setStage("form");
-      veil.value = withDelay(60, withTiming(0, { duration: 340 }));
-      setTimeout(() => setFlying(false), 420);
-    }, 650);
+    setFlying(true);
   };
+  // Each half starts once its page has been drawn, so a slow draw can't swallow the animation.
+  useEffect(() => {
+    if (!flying) return;
+    if (stage === "welcome") {
+      fly.value = withTiming(1, { duration: 560, easing: Easing.inOut(Easing.cubic) }, () => scheduleOnRN(setStage, "form"));
+    } else {
+      veil.value = withDelay(60, withTiming(0, { duration: 340 }, () => scheduleOnRN(setFlying, false)));
+    }
+  }, [flying, stage, fly, veil]);
 
   const overlay = flying ? (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <Animated.View style={[styles.flyCircle, { width: cover * 2, height: cover * 2, borderRadius: cover, left: width / 2 - cover, top: -cover }, circle]} />
-      <Animated.View style={[{ position: "absolute", left: width / 2 - 64, top: -58 }, bird]}>
-        <FuzzyPenguin size={128} />
+    // Takes taps while it plays, so Back can't restart the flight half-way.
+    <View style={StyleSheet.absoluteFill}>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: ds.bg }, sheet]} />
+      <Animated.View style={[{ position: "absolute", left, top }, bird]}>
+        <FuzzyPenguin size={size} face="hello" />
       </Animated.View>
     </View>
   ) : null;
@@ -339,45 +339,25 @@ function PlainInput(props: React.ComponentProps<typeof TextInput>) {
 }
 
 /**
- * The first screen anyone sees: the penguin bobbing in the middle, the name and one line, then
- * the two ways in at the bottom. Each button reports where it sits so the penguin can take off from it.
+ * The first screen anyone sees: the penguin pops up from the bottom and says hello, then the name,
+ * one line and the two ways in fade in under its chin.
  */
-function Welcome({ onPick }: { onPick: (mode: "signin" | "signup", buttonY: number) => void }) {
+function Welcome({ onPick }: { onPick: (mode: "signin" | "signup") => void }) {
   const insets = useSafeAreaInsets();
-  const reduce = useReducedMotion();
-  const bob = useSharedValue(0);
-  useEffect(() => {
-    if (reduce) return;
-    bob.value = withRepeat(withSequence(withTiming(-10, { duration: 1100, easing: Easing.inOut(Easing.sin) }), withTiming(0, { duration: 1100, easing: Easing.inOut(Easing.sin) })), -1);
-  }, [reduce, bob]);
-  const bobbing = useAnimatedStyle(() => ({ transform: [{ translateY: bob.value }] }));
-
-  const [actionsY, setActionsY] = useState(0);
-  const [centers, setCenters] = useState<[number, number]>([0, 0]);
-  const center = (i: 0 | 1) => (y: number, h: number) => setCenters((c) => (i === 0 ? [y + h / 2, c[1]] : [c[0], y + h / 2]));
-
   return (
-    <View style={{ flex: 1, backgroundColor: ds.bg }}>
-      <View pointerEvents="none" style={[styles.sky, { height: insets.top + 420 }]} />
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 18, paddingTop: insets.top, paddingHorizontal: 32 }}>
-        <Animated.View style={bobbing}>
-          <FuzzyPenguin size={250} />
-        </Animated.View>
+    <PenguinCloseUp>
+      <View style={{ flex: 1, justifyContent: "flex-end", gap: 22, paddingHorizontal: 24, paddingBottom: insets.bottom + 16 }}>
         <View style={{ alignItems: "center", gap: 12 }}>
           <Image accessibilityLabel="SNOWD" source={WORDMARK} style={{ width: 172, height: 35 }} contentFit="contain" />
           <Text accessibilityRole="header" style={styles.tagline}>Book a local shoveler,{"\n"}or get paid to clear snow.</Text>
         </View>
-      </View>
-      <View onLayout={(e) => setActionsY(e.nativeEvent.layout.y)} style={{ gap: 12, paddingHorizontal: 24, paddingBottom: insets.bottom + 16 }}>
-        <View onLayout={(e) => center(0)(e.nativeEvent.layout.y, e.nativeEvent.layout.height)}>
-          <BigButton title="Get started" variant="primary" onPress={() => onPick("signup", actionsY + centers[0])} />
+        <View style={{ gap: 12 }}>
+          <BigButton title="Get started" variant="primary" onPress={() => onPick("signup")} />
+          <BigButton title="I already have an account" variant="secondary" onPress={() => onPick("signin")} />
+          <Text style={[styles.fine, { marginTop: 4, textAlign: "center" }]}>By continuing you agree to SNOWD’s <Text style={styles.link} accessibilityRole="link" onPress={() => openPolicy("terms")}>terms</Text> and <Text style={styles.link} accessibilityRole="link" onPress={() => openPolicy("privacy")}>privacy policy</Text>.</Text>
         </View>
-        <View onLayout={(e) => center(1)(e.nativeEvent.layout.y, e.nativeEvent.layout.height)}>
-          <BigButton title="I already have an account" variant="secondary" onPress={() => onPick("signin", actionsY + centers[1])} />
-        </View>
-        <Text style={[styles.fine, { marginTop: 4, textAlign: "center" }]}>By continuing you agree to SNOWD’s <Text style={styles.link} accessibilityRole="link" onPress={() => openPolicy("terms")}>terms</Text> and <Text style={styles.link} accessibilityRole="link" onPress={() => openPolicy("privacy")}>privacy policy</Text>.</Text>
       </View>
-    </View>
+    </PenguinCloseUp>
   );
 }
 
@@ -396,8 +376,6 @@ function GoogleMark() {
 const styles = StyleSheet.create({
   tagline: { fontSize: 20, lineHeight: 27, color: ds.ink2, fontFamily: family.bodySemi, textAlign: "center" },
   back: { width: 44, height: 44, marginLeft: -10, alignItems: "center", justifyContent: "center" },
-  flyCircle: { position: "absolute", backgroundColor: ds.accent, backgroundImage: ds.accentGradient },
-  sky: { position: "absolute", left: 0, right: 0, top: 0, backgroundImage: `linear-gradient(180deg, #e4ecff 0%, #eef3ff 45%, ${ds.bg} 100%)` },
   title: { fontSize: 28, lineHeight: 34, color: INK, fontFamily: family.heading, letterSpacing: -0.6 },
   sub: { fontSize: 16, lineHeight: 21, color: "#5e5e5e", fontFamily: family.body },
   input: { minHeight: 56, borderRadius: 10, backgroundColor: "#f3f3f3", borderWidth: 2, borderColor: "#f3f3f3", paddingHorizontal: 16, fontSize: 18, color: INK, fontFamily: family.body },

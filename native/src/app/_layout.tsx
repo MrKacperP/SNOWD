@@ -2,11 +2,13 @@ import { InstrumentSans_400Regular, InstrumentSans_500Medium, InstrumentSans_600
 import { SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold, useFonts as useSpaceGrotesk } from "@expo-google-fonts/space-grotesk";
 import { StripeProvider } from "@stripe/stripe-react-native";
 import { Stack } from "expo-router";
+import { useCallback, useState } from "react";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { InAppBanner } from "~/components/InAppBanner";
+import { PenguinOpening } from "~/components/PenguinCloseUp";
 import { Loading } from "~/components/ui";
 import { AuthProvider, useAuth } from "~/context/auth";
 import { AppearanceProvider } from "~/lib/appearance";
@@ -33,12 +35,16 @@ function Alerts({ uid }: { uid: string }) {
 
 function RootNavigator() {
   const { user, profile, loading } = useAuth();
-  if (loading) return <Loading message="Clearing the way…" />;
+  // Opening the app: the penguin pops up over everything, and leaves once the account has loaded.
+  const [opening, setOpening] = useState(true);
+  const opened = useCallback(() => setOpening(false), []);
+  if (loading && !opening) return <Loading message="Clearing the way…" />;
   const signedIn = !!user;
   const ready = signedIn && (!!profile?.onboardingComplete || profile?.role === "admin" || user?.email?.toLowerCase() === "kacperprymicz@gmail.com");
   return (
     // Left/right padding keeps every screen clear of a status bar on the side of the screen (e.g. iPhone Duo).
     <SafeAreaView edges={["left", "right"]} style={{ flex: 1, backgroundColor: colors.bg }}>
+      {loading ? null : (
       <Stack screenOptions={{ contentStyle: { backgroundColor: colors.bg }, headerTintColor: colors.accent, headerBackButtonDisplayMode: "minimal" }}>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="login" options={{ headerShown: false }} />
@@ -64,7 +70,9 @@ function RootNavigator() {
           ))}
         </Stack.Protected>
       </Stack>
-      {ready && user ? <Alerts uid={user.uid} /> : null}
+      )}
+      {ready && user && !loading ? <Alerts uid={user.uid} /> : null}
+      {opening ? <PenguinOpening loading={loading} signedIn={signedIn} name={profile?.displayName || user?.displayName || undefined} onDone={opened} /> : null}
     </SafeAreaView>
   );
 }
