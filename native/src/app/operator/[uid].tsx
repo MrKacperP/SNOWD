@@ -5,17 +5,18 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { arrayRemove, arrayUnion, doc, updateDoc } from "firebase/firestore";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
+import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { isClientWithinOperatorRadius } from "@/lib/operatorDiscovery";
 import { SERVICE_LABELS, type ClientProfile, type OperatorProfile } from "@/lib/types";
-import { Avatar, Badge, Button, Card, Icon, Loading, Notice } from "~/components/ui";
+import { Badge, Button, Card, Icon, Loading, Notice } from "~/components/ui";
 import { useAuth } from "~/context/auth";
 import { db } from "~/lib/firebase";
 import { getPublicProfile } from "~/lib/publicProfiles";
 import { useBlocked, useSafety } from "~/lib/safety";import { money } from "~/lib/format";
 import { quoteFor } from "~/lib/operators";
-import { Snowfall } from "~/components/brand";
-import { colors, hero, radius, space, type } from "~/lib/theme";
+import { ProfileHeader, useIslandSnap } from "~/components/ProfileHeader";
+import { colors, radius, space, type } from "~/lib/theme";
 
 export default function OperatorScreen() {
   const { uid } = useLocalSearchParams<{ uid: string }>();
@@ -27,6 +28,11 @@ export default function OperatorScreen() {
   const [loading, setLoading] = useState(true);
   const safety = useSafety();
   const blocked = useBlocked(uid || "");
+  const scrollY = useSharedValue(0);
+  const snap = useIslandSnap();
+  const onScroll = useAnimatedScrollHandler((e) => {
+    scrollY.value = e.contentOffset.y;
+  });
 
   useEffect(() => {
     if (!uid) return;
@@ -47,36 +53,35 @@ export default function OperatorScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 140 }}>
-        <View style={{ height: 170 + insets.top, backgroundColor: hero.mid, backgroundImage: `linear-gradient(160deg, ${hero.top} 0%, ${hero.mid} 55%, ${hero.bottom} 100%)`, overflow: "hidden" }}>
-          {operator.portfolioPhotos?.[0] ? <Image source={{ uri: operator.portfolioPhotos[0] }} style={{ flex: 1, opacity: 0.55 }} contentFit="cover" /> : <Snowfall count={16} height={170 + insets.top} />}
-        </View>
-        <View style={{ paddingHorizontal: space.lg, marginTop: -44, gap: space.lg }}>
-          <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }}>
-            <View style={{ borderWidth: 4, borderColor: colors.bg, borderRadius: 50 }}>
-              <Avatar uri={operator.logoUrl || operator.avatar} name={name} size={88} />
-            </View>
-            {client ? (
+      <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} {...snap} contentContainerStyle={{ paddingBottom: 140 }}>
+        {/* The same header as every other profile: the photo opens large, and goes into the Dynamic Island on the way up. */}
+        <ProfileHeader
+          scrollY={scrollY}
+          uri={operator.logoUrl || operator.avatar}
+          name={name}
+          right={
+            client ? (
               <Pressable
                 hitSlop={10}
                 accessibilityRole="button"
                 accessibilityLabel={saved ? "Remove from saved shovelers" : "Save this shoveler"}
                 accessibilityState={{ selected: saved }}
                 onPress={() => user && void updateDoc(doc(db, "users", user.uid), { savedOperators: saved ? arrayRemove(operator.uid) : arrayUnion(operator.uid) }).catch(() => {})}
-                style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center", marginBottom: 6 }}
+                style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" }}
               >
                 <Icon name={saved ? "heart.fill" : "heart"} size={20} color={saved ? colors.danger : colors.ink} />
               </Pressable>
-            ) : null}
-          </View>
-          <View style={{ gap: 6 }}>
-            <Text style={type.largeTitle}>{name}</Text>
-            {operator.tagline ? <Text style={type.callout}>{operator.tagline}</Text> : null}
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 }}>
-              {operator.idVerified === true ?<Badge tone="green" label="ID verified" /> : null}
-              {operator.isStudent ? <Badge tone="blue" label="Student" /> : null}
-              {quote.card ? <Badge tone="gray" label="Takes cards" /> : <Badge tone="gray" label="Cash only" />}
-            </View>
+            ) : null
+          }
+        >
+          <Text accessibilityRole="header" style={{ color: "#fff", fontSize: 24, fontWeight: "800", textAlign: "center", marginTop: 6 }}>{name}</Text>
+          {operator.tagline ? <Text style={{ color: "rgba(255,255,255,0.85)", fontSize: 15, textAlign: "center" }}>{operator.tagline}</Text> : null}
+        </ProfileHeader>
+        <View style={{ paddingHorizontal: space.lg, gap: space.lg }}>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 8 }}>
+            {operator.idVerified === true ?<Badge tone="green" label="ID verified" /> : null}
+            {operator.isStudent ? <Badge tone="blue" label="Student" /> : null}
+            {quote.card ? <Badge tone="gray" label="Takes cards" /> : <Badge tone="gray" label="Cash only" />}
           </View>
 
           <View style={{ flexDirection: "row", gap: space.md }}>
@@ -139,7 +144,7 @@ export default function OperatorScreen() {
             </View>
           ) : null}
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
 
       {client ? (
         <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: insets.bottom + space.sm, backgroundColor: colors.surface, borderTopWidth: 0.5, borderTopColor: colors.border, flexDirection: "row", alignItems: "center", gap: space.lg }}>

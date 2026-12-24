@@ -4,10 +4,9 @@ import { Stack, useRouter } from "expo-router";
 import { doc, updateDoc } from "firebase/firestore";
 import { useState } from "react";
 import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
-import { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { MeltAvatar } from "~/components/MeltAvatar";
-import { TabHeader } from "~/components/TabHeader";
+import { useSharedValue } from "react-native-reanimated";
+import { ProfileHeader, useIslandSnap } from "~/components/ProfileHeader";
 import { canAcceptPlatformPayments } from "@/lib/operatorDiscovery";
 import type { OperatorProfile } from "@/lib/types";
 import { Button, Group, Icon, Row, Screen, SectionTitle, SwipeTabs } from "~/components/ui";
@@ -35,8 +34,9 @@ export default function Profile() {
   const tone = useLiveHeaderTone(jobs, uid);
   const operator = profile?.role === "operator";
   const [photoBusy, setPhotoBusy] = useState(false);
-  const scrollY = useSharedValue(0);
   const insets = useSafeAreaInsets();
+  const scrollY = useSharedValue(0);
+  const snap = useIslandSnap();
   const go = (path: string) => router.push(path);
 
   // Same required fields as the website's profile completion bar.
@@ -109,11 +109,17 @@ export default function Profile() {
     <>
       <Stack.Screen options={{ headerShown: false }} />
       <SwipeTabs tab="/profile">
-        <Screen scrollY={scrollY} contentInsetAdjustmentBehavior="never" contentStyle={{ padding: 0, gap: space.lg, paddingBottom: insets.bottom + 90 }}>
-          {/* Centred: photo, name, city, role and join year. Tap the photo to change it. Shovelers get a stats card. */}
-          <TabHeader
+        <Screen scrollY={scrollY} {...snap} contentInsetAdjustmentBehavior="never" contentStyle={{ padding: 0, gap: space.lg, paddingBottom: insets.bottom + 90 }}>
+          {/* Centred: photo, name, city, role and join year. The photo opens large on a tap or a pull down, and
+              goes into the Dynamic Island on the way up; the camera changes it. Shovelers get a stats card. */}
+          <ProfileHeader
+            scrollY={scrollY}
             tone={tone}
-            title="Profile"
+            uri={(operator && profile?.logoUrl) || profile?.avatar}
+            name={name}
+            onEdit={operator ? () => go("/settings/branding") : changePhoto}
+            editLabel={operator ? "Change business logo" : "Change profile photo"}
+            busy={photoBusy}
             footer={
               stats ? (
                 <View style={styles.stats} accessibilityRole="summary">
@@ -130,27 +136,18 @@ export default function Profile() {
               ) : undefined
             }
           >
-            <View style={{ alignItems: "center", gap: 6, paddingBottom: space.sm }}>
-              <Pressable accessibilityRole="button" onPress={operator ? () => go("/settings/branding") : changePhoto} disabled={photoBusy} accessibilityLabel={operator ? "Change business logo" : "Change profile photo"}>
-                <MeltAvatar scrollY={scrollY} uri={(operator && profile?.logoUrl) || profile?.avatar} name={name} size={104}>
-                  <View style={styles.camera}>
-                    <Icon name={photoBusy ? "arrow.up" : "camera.fill"} size={14} color="#fff" />
-                  </View>
-                </MeltAvatar>
-              </Pressable>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 }}>
-                <Text style={styles.name} numberOfLines={2}>{name}</Text>
-                {verified ? <Icon name="checkmark.seal.fill" size={20} color="#7ee2a8" /> : null}
-              </View>
-              {place ? (
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-                  <Icon name="mappin" size={13} color={brand.onBlueSoft} />
-                  <Text style={styles.meta} numberOfLines={1}>{place}</Text>
-                </View>
-              ) : null}
-              <Text style={styles.meta} numberOfLines={1}>{operator ? "Shoveler" : "Customer"}{since ? ` · Joined ${since}` : ""}</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6 }}>
+              <Text accessibilityRole="header" style={styles.name} numberOfLines={2}>{name}</Text>
+              {verified ? <Icon name="checkmark.seal.fill" size={20} color="#7ee2a8" /> : null}
             </View>
-          </TabHeader>
+            {place ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                <Icon name="mappin" size={13} color={brand.onBlueSoft} />
+                <Text style={styles.meta} numberOfLines={1}>{place}</Text>
+              </View>
+            ) : null}
+            <Text style={styles.meta} numberOfLines={1}>{operator ? "Shoveler" : "Customer"}{since ? ` · Joined ${since}` : ""}</Text>
+          </ProfileHeader>
 
           <View style={{ paddingHorizontal: space.lg, gap: space.lg }}>
             {(profile?.role === "admin" || user?.email?.toLowerCase() === "kacperprymicz@gmail.com") ? <Button title="Open admin dashboard" icon="list.clipboard" onPress={() => go("/admin")} /> : null}
@@ -240,7 +237,6 @@ export default function Profile() {
 }
 
 const styles = StyleSheet.create({
-  camera: { position: "absolute", right: 2, bottom: 2, width: 32, height: 32, borderRadius: 16, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "#fff" },
   name: { flexShrink: 1, textAlign: "center", fontSize: 24, lineHeight: 27, fontWeight: "800", color: "#fff" },
   meta: { fontSize: 15, lineHeight: 20, color: brand.onBlueSoft },
   nudge: { flexDirection: "row", alignItems: "center", gap: space.md, backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, ...shadow, shadowOpacity: 0.05 },

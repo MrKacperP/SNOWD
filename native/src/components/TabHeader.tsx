@@ -22,7 +22,7 @@ const UNDERLAP: Record<HeaderFade, number> = { soft: 150, long: 260, none: 0 };
  * The coloured band at the top of a tab (Jobs, Messages): the title sits right under the status
  * bar on SNOWD blue, with room for a search box or filters underneath. Square edges, like Home.
  */
-export function TabHeader({ title, subtitle, right, children, onBack, tone, pageColor, fade = "soft", footer, footerLabel }: { /** A small white heading just above the footer card, on the full colour. */ footerLabel?: string; /** How the colour meets the page; see HeaderFade. */ fade?: HeaderFade; /** A card drawn inside the band, exactly like Home's work order: the colour fades into the page behind it, starting 90 px above it and ending at its bottom. */ footer?: ReactNode; title: string; subtitle?: string; right?: ReactNode; children?: ReactNode; /** Shows a back button before the title (pushed screens like a work order). */ onBack?: () => void; /** The live work order's progress colour; the theme's blue when absent. */ tone?: HeaderTone; /** The page colour the header fades into (#rrggbb), when it isn't the usual page grey. */ pageColor?: string }) {
+export function TabHeader({ title, subtitle, right, children, onBack, tone, pageColor, fade = "soft", footer, footerLabel }: { /** A small white heading just above the footer card, on the full colour. */ footerLabel?: string; /** How the colour meets the page; see HeaderFade. */ fade?: HeaderFade; /** A card drawn inside the band, exactly like Home's work order: the colour fades into the page behind it, starting 90 px above it and ending at its bottom. */ footer?: ReactNode; /** Without a title there is no title row: the children start right under the status bar. */ title?: string; subtitle?: string; right?: ReactNode; children?: ReactNode; /** Shows a back button before the title (pushed screens like a work order). */ onBack?: () => void; /** The live work order's progress colour; the theme's blue when absent. */ tone?: HeaderTone; /** The page colour the header fades into (#rrggbb), when it isn't the usual page grey. */ pageColor?: string }) {
   const insets = useSafeAreaInsets();
   const theme = useAppTheme();
   // Like Home: a live job tints the header with its progress colour (deep shade at the top for white text).
@@ -45,7 +45,7 @@ export function TabHeader({ title, subtitle, right, children, onBack, tone, page
       {/* Top to bottom, so the top edge matches the colour above it exactly. */}
       {/* The band reaches the underlap further down and gives that space straight back, so the colour
           sits behind the page content (which draws on top) without pushing it down. */}
-      <View style={[styles.band, { paddingTop: insets.top + 6, paddingBottom: gap.x4 + underlap, marginBottom: -underlap, backgroundColor: top, backgroundImage: image }]}>
+      <View style={[styles.band, { paddingTop: insets.top + 6, paddingBottom: gap.x4 + underlap, marginBottom: -underlap, backgroundColor: top, backgroundImage: image }, !title && styles.open]}>
         <Snowfall count={6} height={180} color="rgba(255,255,255,0.45)" />
         {/* The colour fades into the page under the last row, behind the content: never over it. */}
         {fade !== "none" && !footer ? (
@@ -57,7 +57,7 @@ export function TabHeader({ title, subtitle, right, children, onBack, tone, page
             ]}
           />
         ) : null}
-        <View style={styles.titleRow}>
+        {title ? <View style={styles.titleRow}>
           {onBack ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={onBack} style={styles.back}>
               <Icon name="chevron.left" size={19} color="#fff" weight="bold" />
@@ -68,7 +68,7 @@ export function TabHeader({ title, subtitle, right, children, onBack, tone, page
             {subtitle ? <Text style={[styles.subtitle, { color: theme.soft }]} maxFontSizeMultiplier={1.6}>{subtitle}</Text> : null}
           </View>
           {right}
-        </View>
+        </View> : null}
         {children}
         {footer && footerLabel ? (
           <Text accessibilityRole="header" style={styles.footerLabel} maxFontSizeMultiplier={1.6}>{footerLabel}</Text>
@@ -133,6 +133,8 @@ const styles = StyleSheet.create({
     backgroundColor: brand.royal,
     backgroundImage: `linear-gradient(160deg, ${brand.royalDeep} 0%, ${brand.royal} 45%, ${ds.accent} 85%, ${ds.accentIndigo} 100%)`,
   },
+  // A profile photo stretches up past the band when the page is pulled down.
+  open: { overflow: "visible" },
   back: { width: 42, height: 42, borderRadius: 21, backgroundColor: "rgba(255,255,255,0.18)", alignItems: "center", justifyContent: "center" },
   titleRow: { flexDirection: "row", alignItems: "center", gap: gap.x3, minHeight: 44 },
   title: { fontFamily: family.heading, fontSize: 32, lineHeight: 38, letterSpacing: -1, color: "#fff" },
