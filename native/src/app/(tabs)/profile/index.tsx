@@ -1,5 +1,5 @@
 import Constants from "expo-constants";
-import type { SymbolViewProps } from "expo-symbols";
+import type { IconName } from "~/lib/androidIcons";
 import { Stack, useRouter } from "expo-router";
 import { doc, updateDoc } from "firebase/firestore";
 import { useState } from "react";
@@ -79,7 +79,7 @@ export default function Profile() {
   const verified = id === "verified";
   const inReview = id === "pending";
   // Only one card shows: finish verification, then the profile, then (students) the transcript.
-  const nudge: { title: string; caption: string; icon: SymbolViewProps["name"]; color: string; soft: string; path: string; progress?: number } | null = !verified
+  const nudge: { title: string; caption: string; icon: IconName; color: string; soft: string; path: string; progress?: number } | null = !verified
     ? {
         title: inReview ? "Verification in review" : id === "rejected" ? "Verification needs another look" : "Verify your ID",
         caption: inReview ? "We’ll let you know as soon as it’s checked." : "Only used to verify your address and identity.",

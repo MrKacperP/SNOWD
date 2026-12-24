@@ -103,7 +103,7 @@ export function paymentActions(job: Job, uid: string, profile?: Profile): JobAct
   const operator = job.operatorId === uid;
   const cash = job.paymentMethod === "cash";
   if (operator && cash)
-    return [{ key: "cash", title: "Mark payment received", icon: "banknote.fill", confirm: { title: `Received ${money(job.price)} in cash?`, message: "The customer gets a receipt. Only confirm once you have the money.", label: "Yes, received" }, run: () => api("/api/jobs/confirm-cash", { jobId: job.id }), done: "Cash payment recorded." }];
+    return [{ key: "cash", title: "Mark payment received", icon: "banknote.fill", variant: job.status === "in-progress" ? "secondary" : undefined, confirm: { title: `Received ${money(job.price)} in cash?`, message: "The customer gets a receipt. Only confirm once you have the money.", label: "Yes, received" }, run: () => api("/api/jobs/confirm-cash", { jobId: job.id }), done: "Cash payment recorded." }];
   if (!operator && !cash) {
     if (job.paymentStatus === "held" && job.stripePaymentIntentId)
       return [{ key: "pay-now", title: `Pay ${money(job.price)} now`, icon: "creditcard.fill", confirm: { title: "Pay now?", message: "Your card is charged now instead of after the finished-work photo.", label: "Pay now" }, run: () => api("/api/stripe/capture-payment", { paymentIntentId: job.stripePaymentIntentId }), done: "Paid. Your receipt is in Payment history." }];

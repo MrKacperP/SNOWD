@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import type { SymbolViewProps } from "expo-symbols";
+import type { IconName } from "~/lib/androidIcons";
 import { useEffect, useState, type ReactNode } from "react";
 import { ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, { Easing, FadeIn, ZoomIn, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from "react-native-reanimated";
@@ -21,7 +21,7 @@ import { ORDER_STEPS, ProgressBar, stepIndex } from "./OrderProgress";
 import { Pulse, timeLeft } from "./PendingPost";
 import { Avatar, Icon, Notice } from "./ui";
 
-type SymbolName = SymbolViewProps["name"];
+type SymbolName = IconName;
 
 /** How far the first card rides up over the header. */
 export const HEADER_OVERLAP = 28;

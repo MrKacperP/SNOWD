@@ -75,7 +75,7 @@ export default function Posts() {
             <View style={styles.group}>
               {past.map((p, i) => (
                 <Animated.View key={p.id} entering={FadeIn.duration(220)} layout={LinearTransition.duration(220)}>
-                  <PastRow post={p} first={i === 0} onRepost={() => router.push("/post-job")} />
+                  <PastRow post={p} first={i === 0} onRepost={() => router.push({ pathname: "/post-job", params: { again: p.id } })} />
                 </Animated.View>
               ))}
             </View>

@@ -13,7 +13,7 @@ import type { ChatMessage, Job } from "@/lib/types";
 import { dateMillis, isOpenOrder, orderLabel, orderNumber } from "@/lib/workOrders";
 import { ProgressBar } from "~/components/OrderProgress";
 import { clock, LiveWaveform, useVoiceRecorder, VoicePlayer, type VoiceNote } from "~/components/Voice";
-import { Avatar, Icon, Loading } from "~/components/ui";
+import { Avatar, Icon, Loading, Notice } from "~/components/ui";
 import { HalfSheet, PhotoViewer } from "~/components/Sheets";
 import { useAuth } from "~/context/auth";
 import { api } from "~/lib/api";
@@ -40,7 +40,7 @@ export default function ChatScreen() {
   const { user, profile } = useAuth();
   const uid = user?.uid || "";
   const chat = useChat(chatId);
-  const { messages, loading } = useMessages(chatId, chat?.mergedFrom);
+  const { messages, loading, error: loadError } = useMessages(chatId, chat?.mergedFrom);
   const { jobs } = useJobs(uid, profile?.role);
   const otherId = chat?.participants.find((p) => p !== uid) || "";
   const other = usePeople(otherId ? [otherId] : [])[otherId];
@@ -250,7 +250,11 @@ export default function ChatScreen() {
             contentContainerStyle={{ paddingHorizontal: space.md, paddingVertical: space.md }}
             ListEmptyComponent={
               // A live job with no messages yet: prompt the first message.
-              openJob ? (
+              loadError ? (
+                <View style={{ transform: [{ scaleY: -1 }] }}>
+                  <Notice text={loadError} />
+                </View>
+              ) : openJob ? (
                 <View style={{ transform: [{ scaleY: -1 }] }}>
                   <View style={styles.prompt}>
                     <View style={styles.promptIcon}>

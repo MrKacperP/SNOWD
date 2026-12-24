@@ -76,7 +76,7 @@ export function JobMiniMap({ job, operator, target, onPress, label }: { job: Job
       const lead = job.status === "en-route" ? (operator ? "You arrive in" : "Arriving in") : operator ? "Drive" : "Shoveler is";
       return { icon: "car.fill" as const, text: `${lead} ~${minutes} min${trip ? ` · ${distanceText(trip.km)}` : ""}${job.status === "accepted" && !operator ? " away" : ""}` };
     }
-    if (confirmed) return { icon: "checkmark.seal.fill" as const, text: operator ? "Confirmed · turn on location for your route" : "Confirmed · live location shows once they head out" };
+    if (confirmed) return { icon: "checkmark.seal.fill" as const, text: operator ? "Confirmed · turn on location for your route" : "Live location shows once they leave" };
     if (job.status === "in-progress") return { icon: "snowflake" as const, text: "Clearing now" };
     if (job.status === "completed") return { icon: "checkmark.circle.fill" as const, text: "All clear" };
     return null;
@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
   wrap: { borderRadius: radius.lg, overflow: "hidden" },
   car: { width: 30, height: 30, borderRadius: 15, borderWidth: 3, borderColor: "#fff", alignItems: "center", justifyContent: "center", ...shadow, shadowOpacity: 0.25 },
   badge: { position: "absolute", maxWidth: "88%", flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#fff", paddingHorizontal: 11, paddingVertical: 6, borderRadius: radius.pill, ...shadow },
-  badgeText: { fontWeight: "800", fontSize: 13 },
+  badgeText: { flexShrink: 1, fontWeight: "800", fontSize: 13 },
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: brand.liveBright },
 });
 

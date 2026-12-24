@@ -1,12 +1,12 @@
 import * as Haptics from "expo-haptics";
-import type { SymbolViewProps } from "expo-symbols";
+import type { IconName } from "~/lib/androidIcons";
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from "react-native-reanimated";
 import { brand, corner, depth, ds, family, font, gap, statusTone, tap } from "~/lib/theme";
 import { Icon } from "./ui";
 
-type SymbolName = SymbolViewProps["name"];
+type SymbolName = IconName;
 
 /* The shared building blocks of the SNOWD design system: pressables, surfaces, badges, buttons, headings. */
 

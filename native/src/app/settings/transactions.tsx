@@ -86,7 +86,7 @@ export default function Transactions() {
                 <Text style={{ color: "rgba(255,255,255,0.8)" }}>Cash {cents(cash)}</Text>
                 <Text style={{ color: "rgba(255,255,255,0.8)" }}>Card {cents(total - cash)}</Text>
               </View>
-              <View style={{ height: 6, borderRadius: 3, backgroundColor: "#4d7cff", overflow: "hidden" }}>
+              <View style={{ height: 6, borderRadius: 3, backgroundColor: total ? "#4d7cff" : "rgba(255,255,255,0.2)", overflow: "hidden" }}>
                 <View style={{ width: `${total ? (cash / total) * 100 : 0}%`, height: "100%", backgroundColor: colors.sun }} />
               </View>
             </Card>
@@ -121,7 +121,7 @@ export default function Transactions() {
             <Text style={type.overline}>More winter, less work</Text>
             <Text style={type.title}>{saved > 0 ? `You’ve saved ${timeSavedLabel(saved)}` : "Make time for your snow day"}</Text>
             <Text style={type.callout}>{completed ? `${completed} completed ${completed === 1 ? "visit" : "visits"} · estimated from service time.` : "Your time saved appears after your first completed visit."}</Text>
-            <Text style={[type.caption, { color: colors.ink }]}>{loading ? "Loading…" : `For ${cents(total)} CAD paid in total`}</Text>
+            {loading || total > 0 ? <Text style={[type.caption, { color: colors.ink }]}>{loading ? "Loading…" : `For ${cents(total)} CAD paid in total`}</Text> : null}
           </Card>
         )}
 

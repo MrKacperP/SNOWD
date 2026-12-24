@@ -44,7 +44,7 @@ export default function VerificationSettings() {
             <Icon name={isPublic ? "checkmark.shield.fill" : "shield.lefthalf.filled"} size={26} color={isPublic ? colors.mint : colors.sunText} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={type.headline}>{isPublic ? "Your account is public" : "Not public yet"}</Text>
-              <Text style={type.caption}>{isPublic ? "You’re verified and visible to customers. You can receive jobs." : publicNote}</Text>
+              <Text style={type.caption}>{isPublic ? `You’re ${state === "verified" ? "verified and " : ""}visible to customers. You can receive jobs.` : publicNote}</Text>
             </View>
           </Card>
         ) : null}
@@ -55,7 +55,7 @@ export default function VerificationSettings() {
             <Text style={[type.headline, { flex: 1 }]}>ID verification</Text>
             {idBadge}
           </View>
-          <Text style={type.callout}>A photo of your driver’s licence, passport or other government ID. It’s only used to verify your address and identity{operator ? ", and is needed before customers can book you" : ""}.</Text>
+          <Text style={type.callout}>A photo of your driver’s licence, passport or other government ID. It’s only used to verify your address and identity{operator && !isPublic ? ", and is needed before customers can book you" : ""}.</Text>
           {state === "rejected" && profile?.verificationNote ? (
             <View style={{ backgroundColor: colors.dangerSoft, borderRadius: radius.md, padding: space.md, gap: 4 }}>
               <Text style={[type.overline, { color: colors.danger }]}>Feedback from SNOWD</Text>

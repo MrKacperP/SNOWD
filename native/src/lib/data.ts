@@ -7,10 +7,10 @@ import { fetchContacts, getPublicProfile } from "./publicProfiles";
 
 export type Person = Partial<OperatorProfile> & { uid: string; displayName: string };
 
-/** Live list of the user's chats, newest activity first. Merged per-order chats are hidden. */
 /** Firestore answers "empty" from its cache when it can't reach the server; that isn't "you have none". */
 const unreachable = (snap: { empty: boolean; metadata: { fromCache: boolean } }) => snap.empty && snap.metadata.fromCache;
 
+/** Live list of the user's chats, newest activity first. Merged per-order chats are hidden. */
 export function useChats(uid?: string) {
   const [chats, setChats] = useState<Chat[]>([]);
   const [loading, setLoading] = useState(true);
@@ -109,18 +109,21 @@ export function useJobs(uid?: string, role?: string) {
 export function useJob(jobId?: string) {
   const [job, setJob] = useState<Job | null>(null);
   const [loading, setLoading] = useState(true);
+  const [offline, setOffline] = useState(false);
   useEffect(() => {
     if (!jobId) return;
     return onSnapshot(
       doc(db, "jobs", jobId),
+      { includeMetadataChanges: true },
       (snap) => {
+        setOffline(!snap.exists() && snap.metadata.fromCache);
         setJob(snap.exists() ? ({ ...snap.data(), id: snap.id } as Job) : null);
         setLoading(false);
       },
       () => setLoading(false),
     );
   }, [jobId]);
-  return { job, loading };
+  return { job, loading, offline };
 }
 
 /**
@@ -131,6 +134,7 @@ export function useJob(jobId?: string) {
 export function useMessages(chatId?: string, olderChatIds: string[] = []) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const ids = useMemo(() => [chatId, ...olderChatIds].filter(Boolean).slice(0, 30).join(","), [chatId, olderChatIds]);
   useEffect(() => {
     if (!ids) return;
@@ -141,11 +145,15 @@ export function useMessages(chatId?: string, olderChatIds: string[] = []) {
       (snap) => {
         setMessages(snap.docs.map((d) => ({ ...d.data(), id: d.id, pending: d.metadata.hasPendingWrites }) as ChatMessage));
         setLoading(false);
+        setError(unreachable(snap) ? "Couldn’t load your messages. Check your connection." : "");
       },
-      () => setLoading(false),
+      () => {
+        setLoading(false);
+        setError("Couldn’t load your messages. Go back and open this chat again.");
+      },
     );
   }, [ids]);
-  return { messages, loading };
+  return { messages, loading, error };
 }
 
 export function useChat(chatId?: string) {

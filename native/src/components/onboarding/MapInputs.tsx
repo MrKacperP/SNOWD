@@ -48,7 +48,7 @@ export function HomeMap({ value, onChange, radiusKm }: { value: AddressValue; on
   const [suggestions, setSuggestions] = useState<AddressValue[]>([]);
   const typed = useRef(false);
   const lookup = useRef(0);
-  // Each look-up gets a number; "Enter it manually" bumps it so a late answer is ignored.
+  // Each look-up gets a number; moving the pin or "Enter it manually" bumps it so a late answer is ignored.
   const locateRun = useRef(0);
   const lift = useSharedValue(0);
   const pin = useAnimatedStyle(() => ({ transform: [{ translateY: -lift.value * 14 }, { scale: 1 + lift.value * 0.08 }] }));
@@ -162,8 +162,11 @@ export function HomeMap({ value, onChange, radiusKm }: { value: AddressValue; on
     }
     if (!dragging.current) return;
     dragging.current = false;
+    // Moving the pin replaces any look-up still running, so a late answer can't move it back.
+    const run = ++locateRun.current;
     setBusy("pin");
     const found = await addressAt(region.latitude, region.longitude);
+    if (run !== locateRun.current) return;
     setBusy("");
     onChange(found);
     fill([found.address, found.city].filter(Boolean).join(", "));

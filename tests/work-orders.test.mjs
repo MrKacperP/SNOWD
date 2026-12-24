@@ -134,3 +134,8 @@ test("waiting requests are distinct from actions assigned to the viewer", () => 
   assert.equal(exports.orderSection(card, "client"), "attention");
   assert.equal(exports.orderSection(card, "operator"), "upcoming");
 });
+test("an ASAP order stops promising an arrival time once the shoveler is on the way", () => {
+  const asap = { ...job, scheduleMode: "asap", scheduledTime: "ASAP" };
+  assert.match(exports.scheduleText(asap), /to be confirmed/);
+  for (const status of ["en-route", "in-progress"]) assert.equal(exports.scheduleText({ ...asap, status }), "ASAP");
+});

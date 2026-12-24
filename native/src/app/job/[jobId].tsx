@@ -30,7 +30,7 @@ export default function JobScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const uid = user?.uid || "";
-  const { job, loading } = useJob(jobId);
+  const { job, loading, offline } = useJob(jobId);
   const operator = !!job && job.operatorId === uid;
   const otherId = job ? (operator ? job.clientId : job.operatorId) : "";
   const other = usePeople(otherId ? [otherId] : [])[otherId];
@@ -52,6 +52,8 @@ export default function JobScreen() {
         <TabHeader title="Order" onBack={goBack} />
         {loading ? (
           <Loading />
+        ) : offline ? (
+          <Empty icon="wifi.slash" title="Can’t load this order" body="Check your connection. It opens by itself once you’re back online." />
         ) : (
           <Empty icon="doc.questionmark" title="We couldn’t find this order" body="It may have been removed. Your other orders are safe." action={<Button title="See my orders" onPress={() => router.replace("/jobs")} />} />
         )}
@@ -148,7 +150,7 @@ export default function JobScreen() {
       <Stack.Screen options={{ title: `Order #${orderNumber(job)}`, headerShown: false }} />
       {actionState.sync}
       {payState.sync}
-      <Screen contentInsetAdjustmentBehavior="never" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentStyle={{ padding: 0, gap: space.md, paddingBottom: hasBar ? (barState.actions.length && payState.actions.length ? 172 : 104) + insets.bottom : space.xl }}>
+      <Screen scrimFrom={40} contentInsetAdjustmentBehavior="never" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentStyle={{ padding: 0, gap: space.md, paddingBottom: hasBar ? (barState.actions.length && payState.actions.length ? 172 : 104) + insets.bottom : space.xl }}>
         {/* The order number on a coloured band: back on the left, the "…" menu on the right. */}
         <TabHeader
           tone={headerTone}

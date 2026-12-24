@@ -54,10 +54,18 @@ function usePolled<T>(path: string, enabled: boolean, everyMs: number) {
   return { data, loading, error, reload: load, setData };
 }
 
+/** The posts last shown, so "Post again" can start the form from one by its id. */
+let shown: MyPost[] = [];
+export const shownPost = (id?: string) => shown.find((p) => p.id === id);
+
 /** A homeowner's own job posts, newest first. */
 export function useMyPosts(enabled: boolean) {
   const { data, ...rest } = usePolled<{ posts: MyPost[] }>("/api/job-posts", enabled, 20000);
-  return { posts: data?.posts || [], ...rest };
+  const posts = data?.posts;
+  useEffect(() => {
+    if (posts) shown = posts;
+  }, [posts]);
+  return { posts: posts || [], ...rest };
 }
 
 /** The operator's job board: open posts they can take, refreshed every 15 seconds like a ride feed. */

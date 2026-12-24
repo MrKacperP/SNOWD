@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
-import { SymbolView, type SymbolViewProps } from "expo-symbols";
+import { SymbolView } from "expo-symbols";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
@@ -25,6 +25,7 @@ import Animated, { FadeIn, FadeOut, interpolate, useAnimatedRef, useAnimatedScro
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 import { useAuth } from "~/context/auth";
+import { ANDROID_ICONS, type IconName } from "~/lib/androidIcons";
 import { initials } from "~/lib/format";
 import { useLingering } from "~/lib/useLingering";
 import { BrandLoading } from "./brand";
@@ -32,10 +33,10 @@ import { Orbit, PenguinDisc } from "./Orbit";
 import { RefreshFlake } from "./RefreshFlake";
 import { colors, ds, radius, shadow, space, tap, type } from "~/lib/theme";
 
-type SymbolName = SymbolViewProps["name"];
+type SymbolName = IconName;
 
 export function Icon({ name, size = 20, color = colors.ink, weight = "semibold" }: { name: SymbolName; size?: number; color?: string; weight?: "regular" | "medium" | "semibold" | "bold" }) {
-  return <SymbolView name={name} size={size} tintColor={color} weight={weight} />;
+  return <SymbolView name={{ ios: name, android: ANDROID_ICONS[name], web: ANDROID_ICONS[name] }} size={size} tintColor={color} weight={weight} />;
 }
 
 /** Tab order, so a sideways swipe on a tab's page moves to the tab next to it. */
@@ -430,10 +431,10 @@ export function Row({ icon, label, value, onPress, tint = colors.ink, last }: { 
       <View style={styles.rowIcon}>
         <Icon name={icon} size={17} color={tint} />
       </View>
-      <Text style={[type.body, { flex: 1, color: tint }]} numberOfLines={1}>
+      <Text style={[type.body, { color: tint }, value ? { flexGrow: 1, flexShrink: 0, maxWidth: "62%" } : { flex: 1 }]} numberOfLines={1}>
         {label}
       </Text>
-      {value ? <Text style={[type.callout, { maxWidth: "50%" }]} numberOfLines={1}>{value}</Text> : null}
+      {value ? <Text style={[type.callout, { maxWidth: "50%", flexGrow: 1, flexShrink: 1, textAlign: "right" }]} numberOfLines={1}>{value}</Text> : null}
       {onPress ? <Icon name="chevron.right" size={13} color={colors.faint} /> : null}
     </Pressable>
   );

@@ -164,7 +164,7 @@ function PostCard({ post, onTaken, onGone, onSkip, onBlocked }: { post: BoardPos
               <Text style={{ fontSize: 14, fontWeight: "700", color: colors.ink }}>{km} km</Text>
             </View>
           ) : null}
-          <Badge label={asap ? "ASAP" : "Scheduled"} tone={asap ? "orange" : "blue"} />
+          <View><Badge label={asap ? "ASAP" : "Scheduled"} tone={asap ? "orange" : "blue"} /></View>
         </View>
       </View>
 
@@ -180,7 +180,7 @@ function PostCard({ post, onTaken, onGone, onSkip, onBlocked }: { post: BoardPos
       </View>
 
       <View style={{ gap: 6 }}>
-        <Detail icon="mappin.and.ellipse" text={`${post.city}${post.province ? `, ${post.province}` : ""} · exact address after you accept`} />
+        <Detail icon="mappin.and.ellipse" text={`${post.city}${post.province ? `, ${post.province}` : ""} · exact address after you accept`} lines={2} />
         <Detail icon={asap ? "bolt.fill" : "calendar"} text={asap ? `As soon as possible · ${timeLeft(post.expiresAt)}` : whenLabel(post)} />
         {post.specialInstructions ? <Detail icon="text.bubble" text={`“${post.specialInstructions}”`} lines={3} /> : null}
       </View>

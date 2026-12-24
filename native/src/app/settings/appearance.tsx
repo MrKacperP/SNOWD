@@ -48,7 +48,7 @@ export default function Appearance() {
                 <View style={[styles.swatchColour, { backgroundColor: t.mid, backgroundImage: `linear-gradient(160deg, ${t.deep} 0%, ${t.mid} 45%, ${t.accent} 85%, ${t.end} 100%)` }]}>
                   {selected ? <Icon name="checkmark.circle.fill" size={22} color="#fff" /> : null}
                 </View>
-                <Text style={[type.callout, { color: colors.ink, textAlign: "center", fontWeight: selected ? "800" : "600" }]} numberOfLines={1}>{t.label}</Text>
+                <Text style={[type.callout, { color: colors.ink, textAlign: "center", fontWeight: selected ? "800" : "600" }]} numberOfLines={1} adjustsFontSizeToFit>{t.label}</Text>
               </Pressable>
             );
           })}

@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import type { SymbolViewProps } from "expo-symbols";
+import type { IconName } from "~/lib/androidIcons";
 import { useMemo, type ReactNode } from "react";
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeOut, FadeOutDown } from "react-native-reanimated";
@@ -52,7 +52,7 @@ function Header({ title, subtitle }: { title: string; subtitle?: string }) {
   );
 }
 
-function Item({ icon, label, onPress, tint = brand.navy, leading, detail, trailing, last }: { icon?: SymbolViewProps["name"]; label: string; onPress: () => void; tint?: string; leading?: ReactNode; detail?: string; trailing?: ReactNode; last?: boolean }) {
+function Item({ icon, label, onPress, tint = brand.navy, leading, detail, trailing, last }: { icon?: IconName; label: string; onPress: () => void; tint?: string; leading?: ReactNode; detail?: string; trailing?: ReactNode; last?: boolean }) {
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={detail ? `${label}, ${detail}` : label} onPress={onPress} style={({ pressed }) => [styles.item, !last && styles.divider, pressed && { backgroundColor: colors.surfaceAlt }]}>
       {leading || (icon ? <Icon name={icon} size={20} color={tint} /> : null)}
@@ -74,7 +74,7 @@ function Footer({ label, onPress }: { label: string; onPress: () => void }) {
   );
 }
 
-function Nothing({ icon, text }: { icon: SymbolViewProps["name"]; text: string }) {
+function Nothing({ icon, text }: { icon: IconName; text: string }) {
   return (
     <View style={{ alignItems: "center", gap: 8, paddingVertical: 22, paddingHorizontal: 18 }}>
       <Icon name={icon} size={26} color={brand.sky} />

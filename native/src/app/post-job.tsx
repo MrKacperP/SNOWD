@@ -1,7 +1,7 @@
 import { useMarketplacePolicy } from "@/lib/useMarketplacePolicy";
 import * as Haptics from "expo-haptics";
-import { Stack, useRouter } from "expo-router";
-import type { SymbolViewProps } from "expo-symbols";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import type { IconName } from "~/lib/androidIcons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import MapView, { Marker } from "react-native-maps";
@@ -20,11 +20,12 @@ import { Button, Chip, Icon, Notice, SheetHeader } from "~/components/ui";
 import { useAuth } from "~/context/auth";
 import { api, API_URL, requestId } from "~/lib/api";
 import { money, nextWeek } from "~/lib/format";
+import { shownPost } from "~/lib/jobPosts";
 import { usePriceAdvice } from "~/lib/priceAdvice";
 import { useProperties } from "~/lib/properties";
 import { colors, radius, space, type } from "~/lib/theme";
 
-type SymbolName = SymbolViewProps["name"];
+type SymbolName = IconName;
 
 const HOURS = Array.from({ length: 15 }, (_, i) => i + 6);
 const bookable = (list?: string[]) => (list || []).filter((s): s is ServiceType => SHOVELING_SERVICES.some(([v]) => v === s));
@@ -43,10 +44,16 @@ export default function PostJob() {
   const { quote, pricingReady, pricingError, refreshPricing } = useMarketplacePolicy(API_URL);
   const { properties } = useProperties(profile?.role === "client");
   const home = profileLocation(client);
-  const [placeId, setPlaceId] = useState("home");
+  // "Post again" starts the form from that earlier post.
+  const { again } = useLocalSearchParams<{ again?: string }>();
+  const [old] = useState(() => shownPost(again));
+  const elsewhere = !!old && old.address !== home?.address && old.lat != null && old.lng != null;
+  const [placeId, setPlaceId] = useState(elsewhere ? "other" : "home");
   const place = properties.find((p) => p.id === placeId);
   // An address picked on the map just for this job ("Other address").
-  const [other, setOther] = useState<ServiceLocation | null>(null);
+  const [other, setOther] = useState<ServiceLocation | null>(() =>
+    elsewhere ? { address: old.address, city: old.city, province: old.province, postalCode: old.postalCode, lat: old.lat!, lng: old.lng!, propertySize: old.propertySize } : null,
+  );
   const [moving, setMoving] = useState(false);
   const [draft, setDraft] = useState<AddressValue>({ address: "", city: "", province: "", postalCode: "" });
   const location: ServiceLocation | null =
@@ -68,17 +75,17 @@ export default function PostJob() {
     setMoving(false);
   };
   const [services, setServices] = useState<ServiceType[]>(() => {
-    const saved = bookable(client?.propertyDetails?.serviceTypes);
+    const saved = bookable(old?.serviceTypes || client?.propertyDetails?.serviceTypes);
     return saved.length ? saved : ["driveway"];
   });
   const [picking, setPicking] = useState(false);
   const [asap, setAsap] = useState(true);
   const [day, setDay] = useState(0);
   const [hour, setHour] = useState<number | null>(null);
-  const [method, setMethod] = useState<"cash" | "credit">("cash");
-  const [notes, setNotes] = useState(client?.propertyDetails?.specialInstructions || "");
-  const [offer, setOffer] = useState<number | null>(null);
-  const [touched, setTouched] = useState(false);
+  const [method, setMethod] = useState<"cash" | "credit">(old?.paymentMethod === "credit" ? "credit" : "cash");
+  const [notes, setNotes] = useState(old?.specialInstructions ?? client?.propertyDetails?.specialInstructions ?? "");
+  const [offer, setOffer] = useState<number | null>(old?.offer ?? null);
+  const [touched, setTouched] = useState(!!old);
   const [busy, setBusy] = useState(false);
   const days = nextWeek();
   const sync = useProfileSync();
@@ -158,7 +165,7 @@ export default function PostJob() {
         () => api<{ postId: string; notified: number }>("/api/job-posts", { ...payload, requestId: id }),
       );
       router.back();
-      router.push("/posts");
+      router.navigate("/posts"); // not a second copy when they came from that page
     } catch (e) {
       void refreshPricing();
       setError(e instanceof Error ? e.message : "Couldn’t post your job. Try again.");

@@ -10,7 +10,7 @@ import { SERVICE_LABELS, SHOVELING_SERVICES, type ClientProfile, type OperatorPr
 import { useProfileSync } from "~/components/ProfileSync";
 import { DayTimePicker, hourName } from "~/components/DayTimePicker";
 import { Avatar, Button, Chip, Empty, Icon, Loading, Notice, SheetHeader } from "~/components/ui";
-import type { SymbolViewProps } from "expo-symbols";
+import type { IconName } from "~/lib/androidIcons";
 import { useAuth } from "~/context/auth";
 import { api, requestId, API_URL } from "~/lib/api";
 import { getPublicProfile } from "~/lib/publicProfiles";
@@ -19,7 +19,7 @@ import { quoteFor } from "~/lib/operators";
 import { useProperties } from "~/lib/properties";
 import { colors, radius, space, type } from "~/lib/theme";
 
-type SymbolName = SymbolViewProps["name"];
+type SymbolName = IconName;
 
 /** Keep only areas the company clears; if none are left, start with the driveway (or their first area). */
 function offeredBy(op: OperatorProfile | null) {

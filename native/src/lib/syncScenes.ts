@@ -1,11 +1,11 @@
-import type { SymbolViewProps } from "expo-symbols";
+import type { IconName } from "~/lib/androidIcons";
 import { jobDisplayPrice } from "@/lib/marketplacePricing";
 import type { Job } from "@/lib/types";
 import { orderNumber } from "@/lib/workOrders";
 import type { Person } from "~/lib/data";
 import { money } from "~/lib/format";
 
-type Line = { icon: SymbolViewProps["name"]; text: string };
+type Line = { icon: IconName; text: string };
 
 /** What the profile sync animation says. Every line has to be true from the first second to the last. */
 export type SyncScene = {

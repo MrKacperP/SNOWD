@@ -69,9 +69,9 @@ export function scheduleText(
   job: Pick<
     Job,
     "scheduleMode" | "scheduledTime" | "scheduledDate" | "scheduleTimezone"
-  >,
+  > & { status?: Job["status"] },
 ) {
-  if (isAsap(job)) return "ASAP · arrival time to be confirmed";
+  if (isAsap(job)) return !job.status || ["pending", "accepted"].includes(job.status) ? "ASAP · arrival time to be confirmed" : "ASAP";
   const time = dateMillis(job.scheduledDate);
   if (!Number.isFinite(time)) return "Time to be confirmed";
   return (
