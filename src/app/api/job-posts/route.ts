@@ -4,7 +4,7 @@ import { getAdminDb } from "@/lib/firebaseAdmin";
 import { parseServiceLocation } from "@/lib/serviceLocations";
 import { quoteMarketplace } from "@/lib/marketplacePricing";
 import { sendPushToUser } from "@/lib/pushNotifications";
-import { ASAP_POST_HOURS, isPostLive, OFFER_MAX, OFFER_MIN, postMismatch, toBoardPost, type JobPost } from "@/lib/jobPosts";
+import { ASAP_POST_HOURS, isPostLive, OFFER_MAX, isValidOffer, OFFER_MIN, postMismatch, toBoardPost, type JobPost } from "@/lib/jobPosts";
 import { SHOVELING_SERVICES, SERVICE_LABELS, type ClientProfile, type OperatorProfile, type ServiceType } from "@/lib/types";
 import { OrderError, orderFailure, orderUser, parseSchedule, validId } from "@/lib/workOrderServer";
 import type { MarketplacePolicy } from "@/lib/admin/pricing";
@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
     if (!services.length) throw new OrderError("Choose at least one area to clear.", 400);
     if (!["cash", "credit"].includes(body.paymentMethod)) throw new OrderError("Choose cash or card.", 400);
     const offer = Number(body.offer);
-    if (!Number.isFinite(offer) || offer < OFFER_MIN || offer > OFFER_MAX || Math.round(offer * 100) !== offer * 100)
+    if (!isValidOffer(offer))
       throw new OrderError(`Set a price between ${money(OFFER_MIN)} and ${money(OFFER_MAX)}.`, 400);
     const notes = typeof body.specialInstructions === "string" ? body.specialInstructions.trim().slice(0, 500) : "";
 

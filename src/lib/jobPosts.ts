@@ -64,6 +64,9 @@ export interface BoardPost {
 
 export const OFFER_MIN = 10;
 export const OFFER_MAX = 1000;
+/** In range and in whole cents. Allows for float error: 10.2 * 100 is 1019.9999999999999. */
+export const isValidOffer = (offer: number) =>
+  Number.isFinite(offer) && offer >= OFFER_MIN && offer <= OFFER_MAX && Math.abs(Math.round(offer * 100) - offer * 100) < 1e-6;
 /** An ASAP post that nobody takes stops showing after this long. */
 export const ASAP_POST_HOURS = 12;
 

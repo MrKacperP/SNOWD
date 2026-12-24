@@ -39,6 +39,7 @@ orderBy,
 query,
 Timestamp,
 updateDoc,
+deleteField,
 where,
 writeBatch
 } from "firebase/firestore";
@@ -982,14 +983,13 @@ export default function ChatPage() {
         createdAt: Timestamp.now(),
         updatedAt: Timestamp.now(),
       });
-      await sendMessage(
-        `A report has been filed. Our admin team will review this shortly.`,
-        "system"
-      );
+      // Private to the reporter: a chat message would tell the other person they were reported.
+      notify("Report sent. Our team will review it shortly.", "success");
       setShowReportModal(false);
       setReportDescription("");
     } catch (error) {
       console.error("Error submitting report:", error);
+      notify("Report not sent. Check your connection and try again.");
     } finally {
       setSubmittingReport(false);
     }
@@ -1054,11 +1054,8 @@ export default function ChatPage() {
   const toggleReaction = async (msg: ChatMessage, emoji: string) => {
     if (!user?.uid) return;
     setActionMenu(null);
-    const next = { ...(msg.reactions || {}) };
-    if (next[user.uid] === emoji) delete next[user.uid];
-    else next[user.uid] = emoji;
     try {
-      await updateDoc(doc(db, "messages", msg.id), { reactions: next });
+      await updateDoc(doc(db, "messages", msg.id), { [`reactions.${user.uid}`]: msg.reactions?.[user.uid] === emoji ? deleteField() : emoji });
     } catch {
       notify("Could not add reaction. Try again.");
     }

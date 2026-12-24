@@ -47,3 +47,8 @@ test('the board view leaves out the street address and customer', () => {
   assert.equal(view.offer, 40);
   assert.ok(view.distanceKm > 0 && view.distanceKm < 3);
 });
+
+test('an offer can be any whole number of cents in range', () => {
+  for (let cents = 1000; cents <= 100000; cents += 1) assert.equal(posts.isValidOffer(cents / 100), true, `$${cents / 100}`);
+  for (const offer of [9.99, 1000.01, 10.205, NaN, Infinity]) assert.equal(posts.isValidOffer(offer), false, `${offer}`);
+});

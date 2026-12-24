@@ -223,8 +223,9 @@ service cloud.firestore {
       );
       allow create: if isSignedIn() && (
         isAdminOrEmployee() ||
-        (request.resource.data.senderId is string &&
-          request.resource.data.senderId in [request.auth.uid, "system"])
+        // System lines come from the server only, so nobody can post one that looks official.
+        (request.resource.data.senderId == request.auth.uid &&
+          !(request.resource.data.get("type", "text") in ["system", "eta-update", "payment-request"]))
       ) &&
       (request.resource.data.chatId is string &&
         (isAdminOrEmployee() || chatAllowsMessages(request.resource.data.chatId)) &&
@@ -243,11 +244,13 @@ service cloud.firestore {
         (
           resource.data.chatId is string &&
           isParticipant(get(/databases/$(database)/documents/chats/$(resource.data.chatId)).data) &&
-          request.resource.data.diff(resource.data).affectedKeys().hasOnly(["reactions"])
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(["reactions"]) &&
+          // Each person adds or removes only their own reaction.
+          request.resource.data.get("reactions", {}).diff(resource.data.get("reactions", {})).affectedKeys().hasOnly([request.auth.uid])
         ) ||
         (resource.data.senderId is string && resource.data.senderId == request.auth.uid &&
           chatAllowsMessages(resource.data.chatId) &&
-          !request.resource.data.diff(resource.data).affectedKeys().hasAny(["chatId", "jobId", "senderId"]) &&
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(["chatId", "jobId", "senderId", "type", "reactions"]) &&
           get(/databases/$(database)/documents/chats/$(resource.data.chatId)).data.get("legacyHistory", false) != true);
       allow delete: if isAdminOrEmployee() ||
         (resource.data.senderId is string && resource.data.senderId == request.auth.uid &&
@@ -282,9 +285,10 @@ service cloud.firestore {
       allow read: if isSignedIn() &&
         (isAdminOrEmployee() || request.auth.uid == resource.data.claimantId);
       allow create: if isSignedIn() &&
-        (isAdminOrEmployee() || request.auth.uid == request.resource.data.claimantId);
-      allow update: if isSignedIn() &&
-        (request.auth.uid == resource.data.claimantId || isAdminOrEmployee());
+        (isAdminOrEmployee() ||
+          (request.auth.uid == request.resource.data.claimantId && request.resource.data.status == "open"));
+      // Staff decide claims; the person who filed one can't change its status or details afterwards.
+      allow update: if isAdminOrEmployee();
       allow delete: if isAdmin();
     }
 
@@ -294,8 +298,19 @@ service cloud.firestore {
         (chatId == ('support_' + request.auth.uid) || isAdminOrEmployee());
 
       match /messages/{messageId} {
-        allow read, write: if isSignedIn() &&
+        allow read: if isSignedIn() &&
           (chatId == ('support_' + request.auth.uid) || isAdminOrEmployee());
+        // The website also writes support's automatic first reply into the person's own chat.
+        allow create: if isAdminOrEmployee() ||
+          (isSignedIn() && chatId == ('support_' + request.auth.uid) &&
+            (request.resource.data.senderId == request.auth.uid ||
+              request.resource.data.get("type", "") == "auto-reply"));
+        // Resending keeps the same message id, so people may rewrite their own; on support's they only mark read.
+        allow update: if isAdminOrEmployee() ||
+          (isSignedIn() && chatId == ('support_' + request.auth.uid) &&
+            ((resource.data.senderId == request.auth.uid && request.resource.data.senderId == request.auth.uid) ||
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly(["read"])));
+        allow delete: if isAdminOrEmployee();
       }
     }
 

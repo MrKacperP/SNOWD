@@ -2,6 +2,7 @@ import { FieldValue } from "firebase-admin/firestore";
 import { NextRequest, NextResponse } from "next/server";
 import { getAdminAuth, getAdminDb } from "@/lib/firebaseAdmin";
 import { sendPushToUser } from "@/lib/pushNotifications";
+import { blockedWith } from "@/lib/userBlocks";
 
 export async function POST(request: NextRequest) {
   let uid: string;
@@ -15,9 +16,8 @@ export async function POST(request: NextRequest) {
 
   let chatId: unknown;
   let message: unknown;
-  let senderName: unknown;
   try {
-    ({ chatId, message, senderName } = await request.json());
+    ({ chatId, message } = await request.json());
   } catch {
     return NextResponse.json({ error: "Invalid request." }, { status: 400 });
   }
@@ -38,10 +38,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Conversation not found." }, { status: 403 });
     }
 
+    // Blocked either way: the rules already refuse the message, so don't alert anyone about it.
+    if ((await blockedWith(db, uid, [recipient])).size) return NextResponse.json({ success: true });
+
+    // The name comes from the account, not the request, so nobody can alert someone as "SNOWD Support".
+    const sender = String((await db.doc(`users/${uid}`).get()).data()?.displayName || "").trim().slice(0, 60);
+
     await db.collection("notifications").add({
       uid: recipient,
       type: "message",
-      title: `New message from ${typeof senderName === "string" && senderName.trim() ? senderName.trim() : "your contact"}`,
+      title: `New message from ${sender || "your contact"}`,
       message: message.trim().slice(0, 240),
       preview: message.trim().slice(0, 240),
       chatId,
@@ -51,7 +57,7 @@ export async function POST(request: NextRequest) {
     });
 
     await sendPushToUser(recipient, {
-      title: typeof senderName === "string" && senderName.trim() ? senderName.trim() : "New message",
+      title: sender || "New message",
       body: message.trim().slice(0, 180),
       data: { chatId },
     });
