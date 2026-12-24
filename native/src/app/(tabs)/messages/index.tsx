@@ -1,20 +1,20 @@
 import { Stack, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import Animated from "react-native-reanimated";
+import Animated, { useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Chat, Job } from "@/lib/types";
 import { dateMillis, isOpenOrder, orderLabel } from "@/lib/workOrders";
 import { CardSkeletons } from "~/components/brand";
 import { HeaderPill, HeaderSearch, TabHeader } from "~/components/TabHeader";
-import { Avatar, Empty, Icon, SwipeTabs, usePenguinRefresh } from "~/components/ui";
+import { Avatar, Empty, Icon, StatusScrim, SwipeTabs, usePenguinRefresh } from "~/components/ui";
 import { useAuth } from "~/context/auth";
 import { useAppTheme } from "~/lib/appearance";
 import { usePresence } from "~/lib/presence";
 import { personName, useChats, useChatsById, useJobs, usePeople } from "~/lib/data";
 import { useLiveHeaderTone } from "~/lib/headerTone";
 import { shortTime } from "~/lib/format";
-import { colors, space, stepColor, type } from "~/lib/theme";
+import { brand, colors, space, stepColor, type } from "~/lib/theme";
 
 type Filter = "all" | "unread" | "active";
 
@@ -77,10 +77,11 @@ export default function Messages() {
       return () => timers.forEach(clearTimeout);
     }, []),
   );
+  const scrollY = useSharedValue(0);
   const { scrollProps, indicator } = usePenguinRefresh(() => {
     reload();
     reloadJobs();
-  });
+  }, scrollY);
 
   const all = useMemo(
     () =>
@@ -232,6 +233,7 @@ export default function Messages() {
             );
           }}
         />
+        <StatusScrim scrollY={scrollY} />
       </SwipeTabs>
     </>
   );
@@ -243,7 +245,7 @@ const styles = StyleSheet.create({
   time: { fontSize: 13, color: colors.muted, fontVariant: ["tabular-nums"] },
   preview: { flex: 1, fontSize: 15, lineHeight: 20, color: colors.muted },
   separator: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: space.lg + 54 + space.md },
-  online: { position: "absolute", right: 1, bottom: 1, width: 14, height: 14, borderRadius: 7, backgroundColor: "#22c55e", borderWidth: 2, borderColor: colors.surface },
+  online: { position: "absolute", right: 1, bottom: 1, width: 14, height: 14, borderRadius: 7, backgroundColor: brand.liveBright, borderWidth: 2, borderColor: colors.surface },
   badge: { minWidth: 22, height: 22, borderRadius: 11, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
   badgeText: { color: "#fff", fontSize: 12, fontWeight: "800" },
   dot: { width: 7, height: 7, borderRadius: 4 },

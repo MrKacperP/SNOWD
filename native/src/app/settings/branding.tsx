@@ -27,7 +27,6 @@ export default function BrandingSettings() {
   const [uploading, setUploading] = useState<"" | "avatar" | "logo" | "portfolio">("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [done, setDone] = useState("");
 
   const owner = useRef<string | null>(null);
   useEffect(() => {
@@ -64,12 +63,10 @@ export default function BrandingSettings() {
 
   const save = async () => {
     setError("");
-    setDone("");
     if ([tagline, about].some(isObjectionable)) return setError(OBJECTIONABLE_NOTE);
     setSaving(true);
     try {
       await updateDoc(doc(db, "users", uid), { avatar, logoUrl: logo, tagline: tagline.trim(), brandDescription: about.trim(), portfolioPhotos: portfolio });
-      setDone("Business profile saved. Customers can see your changes now.");
     } catch {
       setError("Couldn’t save your business profile. Your changes are still here; please try again.");
     } finally {

@@ -1,10 +1,8 @@
 import { Stack, useRouter } from "expo-router";
 import { doc, updateDoc } from "firebase/firestore";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { StyleSheet, View } from "react-native";
-import Animated, { FadeIn, interpolate, LinearTransition, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
+import Animated, { FadeIn, LinearTransition, useSharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import type { Job } from "@/lib/types";
 import { isOpenOrder, orderActionNeeded } from "@/lib/workOrders";
 import {
   ActiveJobCard,
@@ -24,7 +22,7 @@ import { BigButton } from "~/components/kit";
 import { EarningsChart } from "~/components/EarningsChart";
 import { IdPrompt } from "~/components/IdPrompt";
 import { ORDER_STEPS, stepIndex } from "~/components/OrderProgress";
-import { Screen, SwipeTabs } from "~/components/ui";
+import { Notice, Screen, SwipeTabs } from "~/components/ui";
 import { useAuth } from "~/context/auth";
 import { useChats, useJobs, usePeople } from "~/lib/data";
 import { spotlight } from "~/lib/headerTone";
@@ -35,7 +33,7 @@ import { useProperties } from "~/lib/properties";
 import { useMyPosts } from "~/lib/jobPosts";
 import { postState } from "@/lib/jobPosts";
 import { idState } from "~/lib/verification";
-import { brand, ds, gap, stepColor } from "~/lib/theme";
+import { brand, gap, stepColor } from "~/lib/theme";
 
 const greeting = () => {
   const hour = new Date().getHours();
@@ -51,7 +49,7 @@ export default function Home() {
   const { user, profile } = useAuth();
   const uid = user?.uid || "";
   const operator = profile?.role === "operator";
-  const { jobs, loading, reload } = useJobs(uid, profile?.role);
+  const { jobs, loading, error, reload } = useJobs(uid, profile?.role);
   const { chats, reload: reloadChats } = useChats(uid);
   const people = usePeople(jobs.map((j) => (operator ? j.clientId : j.operatorId)));
   const { unread } = useNotifications(uid);
@@ -64,8 +62,6 @@ export default function Home() {
   // Just finished a job: its id and the success message, shown inside that job's widget for a while.
   const [celebration, setCelebration] = useState<{ jobId: string; message: string } | null>(null);
   const scrollY = useSharedValue(0);
-  // Once the title has scrolled away, a frosted strip keeps the status bar readable.
-  const statusScrim = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [140, 190], [0, 1], "clamp") }));
   // Shovelers are always available while they use the app: there's no on/off switch to forget.
   useEffect(() => {
     if (operator && uid && profile?.isAvailable === false) void updateDoc(doc(db, "users", uid), { isAvailable: true }).catch(() => {});
@@ -174,6 +170,7 @@ export default function Home() {
           </BlueHeader>
 
           <Animated.View layout={LinearTransition.duration(240)} entering={FadeIn.duration(300)} style={{ gap: gap.x4, paddingHorizontal: gap.x4, paddingTop: gap.x4 }}>
+            <Notice text={error} />
             {/* More live job posts, as work-order widgets, pending until a shoveler accepts. */}
             {!operator && !loading ? (featured ? pendingPosts : pendingPosts.slice(1)).map((p) => <ActivePostCard key={p.id} post={p} onChanged={() => void reloadPosts()} />) : null}
             {/* A new account's first step: get a government ID on file. */}
@@ -184,14 +181,7 @@ export default function Home() {
             {!loading ? <InfoList items={info} /> : null}
           </Animated.View>
         </Screen>
-        <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-          <Animated.View style={[styles.scrim, { height: insets.top }, statusScrim]} />
-        </View>
       </SwipeTabs>
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  scrim: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: "rgba(246,248,251,0.96)", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ds.border },
-});

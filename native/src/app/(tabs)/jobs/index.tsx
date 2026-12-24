@@ -5,7 +5,7 @@ import { orderSection } from "@/lib/workOrders";
 import { JobCard } from "~/components/JobCard";
 import { CardSkeletons } from "~/components/brand";
 import { HeaderPill, TabHeader } from "~/components/TabHeader";
-import { Button, Empty, Screen, SectionTitle, SwipeTabs } from "~/components/ui";
+import { Button, Empty, Notice, Screen, SectionTitle, SwipeTabs } from "~/components/ui";
 import { useAuth } from "~/context/auth";
 import { useJobs, usePeople } from "~/lib/data";
 import { useLiveHeaderTone } from "~/lib/headerTone";
@@ -23,7 +23,7 @@ export default function Jobs() {
   const { user, profile } = useAuth();
   const uid = user?.uid || "";
   const operator = profile?.role === "operator";
-  const { jobs, loading, reload } = useJobs(uid, profile?.role);
+  const { jobs, loading, error, reload } = useJobs(uid, profile?.role);
   const tone = useLiveHeaderTone(jobs, uid);
   const [filter, setFilter] = useState<"open" | "history">("open");
   const people = usePeople(jobs.map((j) => (operator ? j.clientId : j.operatorId)));
@@ -63,8 +63,9 @@ export default function Jobs() {
           </View>
         </TabHeader>
         <View style={{ padding: 16, gap: 16 }}>
+        <Notice text={error} />
         {loading ? <CardSkeletons /> : null}
-        {!loading && !grouped.length ? (
+        {!loading && !error && !grouped.length ? (
           <Empty
             icon="list.clipboard"
             title={filter === "open" ? (operator ? "No current jobs" : "No current orders") : operator ? "No past jobs yet" : "No past orders yet"}

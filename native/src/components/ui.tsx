@@ -8,7 +8,6 @@ import {
   Keyboard,
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Switch,
   Text,
@@ -22,15 +21,16 @@ import {
   type ViewStyle,
 } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
-import Animated, { useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
+import Animated, { FadeIn, FadeOut, interpolate, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from "react-native-reanimated";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 import { useAuth } from "~/context/auth";
 import { initials } from "~/lib/format";
+import { useLingering } from "~/lib/useLingering";
 import { BrandLoading } from "./brand";
 import { Orbit, PenguinDisc } from "./Orbit";
 import { RefreshFlake } from "./RefreshFlake";
-import { colors, radius, shadow, space, tap, type } from "~/lib/theme";
+import { colors, ds, radius, shadow, space, tap, type } from "~/lib/theme";
 
 type SymbolName = SymbolViewProps["name"];
 
@@ -135,11 +135,20 @@ export function usePenguinRefresh(onRefresh?: () => unknown, scrollY?: SharedVal
   };
 }
 
+/** Once a full-bleed page's header has scrolled away, a pale strip keeps the clock and battery readable. */
+export function StatusScrim({ scrollY, from = 140 }: { scrollY: SharedValue<number>; from?: number }) {
+  const { top } = useSafeAreaInsets();
+  const fade = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.value, [from, from + 50], [0, 1], "clamp") }));
+  return <Animated.View pointerEvents="none" style={[styles.statusScrim, { height: top }, fade]} />;
+}
+
 /**
  * A scrolling page that sits correctly under the native large-title header and above the tab bar.
  * With `onRefresh`, pulling down shows the SNOWD penguin (see usePenguinRefresh).
  */
-export function Screen({ children, contentStyle, onRefresh, scrollY, topKey, ...props }: ScrollViewProps & { contentStyle?: StyleProp<ViewStyle>; onRefresh?: () => unknown; /** Receives the scroll position, for headers that react to scrolling. */ scrollY?: SharedValue<number>; /** When this changes (e.g. loading → ready), scroll back to the very top. */ topKey?: string }) {
+export function Screen({ children, contentStyle, onRefresh, scrollY: givenScrollY, topKey, scrimFrom, ...props }: ScrollViewProps & { /** How far a full-bleed page scrolls before the status bar gets its backdrop. */ scrimFrom?: number; contentStyle?: StyleProp<ViewStyle>; onRefresh?: () => unknown; /** Receives the scroll position, for headers that react to scrolling. */ scrollY?: SharedValue<number>; /** When this changes (e.g. loading → ready), scroll back to the very top. */ topKey?: string }) {
+  const ownScrollY = useSharedValue(0);
+  const scrollY = givenScrollY ?? ownScrollY;
   const { scrollProps, indicator, refreshing } = usePenguinRefresh(onRefresh, scrollY, props.contentInsetAdjustmentBehavior === "never");
   const ref = useAnimatedRef<Animated.ScrollView>();
   const touched = useRef(false);
@@ -199,32 +208,35 @@ export function Screen({ children, contentStyle, onRefresh, scrollY, topKey, ...
     return () => timers.forEach(clearTimeout);
   }, [topKey, ref]);
   return (
-    <Animated.ScrollView
-      ref={ref}
-      onScrollEndDrag={(e) => {
-        if (!e.nativeEvent.velocity?.y) onRest(e.nativeEvent.contentOffset.y);
-        props.onScrollEndDrag?.(e);
-      }}
-      onMomentumScrollEnd={(e) => {
-        onRest(e.nativeEvent.contentOffset.y);
-        props.onMomentumScrollEnd?.(e);
-      }}
-      onTouchStart={() => {
-        touched.current = true;
-      }}
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardDismissMode="interactive"
-      keyboardShouldPersistTaps="handled"
-      style={{ flex: 1, backgroundColor: colors.bg }}
-      // A full-bleed page is always at least a little taller than the screen, so the settle-to-top
-      // above can still lift it when its content is short (an empty Jobs list, for example).
-      contentContainerStyle={[{ padding: space.lg, gap: space.lg, paddingBottom: space.xxl }, edgeToEdge && { minHeight: height + insets.top + 1 }, contentStyle]}
-      {...scrollProps}
-      {...props}
-    >
-      {indicator}
-      {children}
-    </Animated.ScrollView>
+    <>
+      <Animated.ScrollView
+        ref={ref}
+        onScrollEndDrag={(e) => {
+          if (!e.nativeEvent.velocity?.y) onRest(e.nativeEvent.contentOffset.y);
+          props.onScrollEndDrag?.(e);
+        }}
+        onMomentumScrollEnd={(e) => {
+          onRest(e.nativeEvent.contentOffset.y);
+          props.onMomentumScrollEnd?.(e);
+        }}
+        onTouchStart={() => {
+          touched.current = true;
+        }}
+        contentInsetAdjustmentBehavior="automatic"
+        keyboardDismissMode="interactive"
+        keyboardShouldPersistTaps="handled"
+        style={{ flex: 1, backgroundColor: colors.bg }}
+        // A full-bleed page is always at least a little taller than the screen, so the settle-to-top
+        // above can still lift it when its content is short (an empty Jobs list, for example).
+        contentContainerStyle={[{ padding: space.lg, gap: space.lg, paddingBottom: space.xxl }, edgeToEdge && { minHeight: height + insets.top + 1 }, contentStyle]}
+        {...scrollProps}
+        {...props}
+      >
+        {indicator}
+        {children}
+      </Animated.ScrollView>
+      {edgeToEdge ? <StatusScrim scrollY={scrollY} from={scrimFrom} /> : null}
+    </>
   );
 }
 
@@ -383,6 +395,18 @@ export function SectionTitle({ children, action }: { children: ReactNode; action
     <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: space.sm }}>
       <Text accessibilityRole="header" style={type.overline}>{children}</Text>
       {action}
+    </View>
+  );
+}
+
+/** The title row of a full-height sheet: the name in the middle and one plain way out. */
+export function SheetHeader({ title, action = "Cancel", side = "left", disabled, onPress }: { title: string; action?: string; side?: "left" | "right"; disabled?: boolean; onPress: () => void }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", minHeight: 52, paddingTop: space.sm }}>
+      <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} hitSlop={10} onPress={onPress} style={({ pressed }) => [{ position: "absolute", [side]: 0, top: space.sm, bottom: 0, minWidth: tap, justifyContent: "center", alignItems: side === "left" ? "flex-start" : "flex-end" }, (pressed || disabled) && { opacity: 0.4 }]}>
+        <Text style={{ color: colors.accent, fontSize: 17, fontWeight: side === "right" ? "600" : "400" }}>{action}</Text>
+      </Pressable>
+      <Text accessibilityRole="header" style={type.headline}>{title}</Text>
     </View>
   );
 }
@@ -567,7 +591,6 @@ export function PhotoGrid({ photos, max, onAdd, onRemove, busy, addLabel = "Add 
   );
 }
 
-/** Pinned bottom bar with the screen's main action, used on edit screens. */
 /**
  * Saves a settings page by itself: a moment after the last change (no save button). Leaving the
  * page with a change still waiting saves it straight away. `value` is everything the page saves;
@@ -598,17 +621,20 @@ export function useAutosave(value: unknown, { dirty, save, delay = 900, enabled 
   );
 }
 
-/** A quiet status where the save button used to be: "Saving…", then "Saved". */
+/** A quiet status where the save button used to be. The floating one shows only around a change, so it never sits on the form. */
 export function AutosaveStatus({ saving, dirty, bottomInset = 0, error, inline }: { saving: boolean; dirty: boolean; bottomInset?: number; error?: string; /** Sit in the page's own layout instead of floating at the bottom. */ inline?: boolean }) {
+  const visible = useLingering(saving || dirty || !!error, 2000) || inline;
+  if (!visible) return null;
   const label = saving ? "Saving…" : error ? "Not saved" : dirty ? "Editing…" : "All changes saved";
   return (
-    <View pointerEvents="none" style={[styles.autosave, inline ? styles.autosaveInline : { bottom: bottomInset + space.md }]} accessibilityLiveRegion="polite">
+    <Animated.View entering={inline ? undefined : FadeIn.duration(180)} exiting={inline ? undefined : FadeOut.duration(220)} pointerEvents="none" style={[styles.autosave, inline ? styles.autosaveInline : { bottom: bottomInset + space.md }]} accessibilityLiveRegion="polite">
       {saving ? <ActivityIndicator size="small" color={colors.accent} /> : <Icon name={error ? "exclamationmark.circle.fill" : dirty ? "pencil" : "checkmark.circle.fill"} size={14} color={error ? colors.danger : dirty ? colors.muted : colors.mint} />}
       <Text style={{ fontSize: 13, fontWeight: "700", color: error ? colors.danger : colors.muted }}>{label}</Text>
-    </View>
+    </Animated.View>
   );
 }
 
+/** Pinned bottom bar with the screen's main action, used on edit screens. */
 export function SaveBar({ dirty, saving, onSave, title = "Save changes", bottomInset = 0 }: { dirty: boolean; saving: boolean; onSave: () => void; title?: string; bottomInset?: number }) {
   return (
     <View style={[styles.saveBar, { paddingBottom: bottomInset + space.md }]}>
@@ -619,6 +645,7 @@ export function SaveBar({ dirty, saving, onSave, title = "Save changes", bottomI
 }
 
 const styles = StyleSheet.create({
+  statusScrim: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: "rgba(246,248,251,0.96)", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ds.border },
   card: { backgroundColor: colors.surface, borderRadius: radius.lg, padding: space.lg, gap: space.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, ...shadow },
   pressed: { opacity: 0.85, transform: [{ scale: 0.985 }] },
   // Every control is at least 44pt tall and grows with the text, so larger system text never clips.

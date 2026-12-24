@@ -1,6 +1,6 @@
 import { useMarketplacePolicy } from "@/lib/useMarketplacePolicy";
 import * as Haptics from "expo-haptics";
-import { useRouter } from "expo-router";
+import { Stack, useRouter } from "expo-router";
 import type { SymbolViewProps } from "expo-symbols";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
@@ -15,22 +15,17 @@ import { carsForSize, fitLayout } from "~/components/onboarding/Driveway";
 import { HomeMap } from "~/components/onboarding/MapInputs";
 import { YardPicker } from "~/components/onboarding/YardPicker";
 import { useProfileSync } from "~/components/ProfileSync";
-import { Button, Chip, Icon, Notice } from "~/components/ui";
+import { DayTimePicker } from "~/components/DayTimePicker";
+import { Button, Chip, Icon, Notice, SheetHeader } from "~/components/ui";
 import { useAuth } from "~/context/auth";
 import { api, API_URL, requestId } from "~/lib/api";
-import { money } from "~/lib/format";
+import { money, nextWeek } from "~/lib/format";
 import { usePriceAdvice } from "~/lib/priceAdvice";
 import { useProperties } from "~/lib/properties";
 import { colors, radius, space, type } from "~/lib/theme";
 
 type SymbolName = SymbolViewProps["name"];
 
-const DAYS = Array.from({ length: 7 }, (_, i) => {
-  const d = new Date();
-  d.setDate(d.getDate() + i);
-  d.setHours(0, 0, 0, 0);
-  return d;
-});
 const HOURS = Array.from({ length: 15 }, (_, i) => i + 6);
 const bookable = (list?: string[]) => (list || []).filter((s): s is ServiceType => SHOVELING_SERVICES.some(([v]) => v === s));
 
@@ -85,8 +80,11 @@ export default function PostJob() {
   const [offer, setOffer] = useState<number | null>(null);
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
+  const days = nextWeek();
   const sync = useProfileSync();
   const [error, setError] = useState("");
+  // A message about the last try goes away as soon as they change something.
+  useEffect(() => setError(""), [asap, day, hour, method, offer, placeId, services]);
   const attempt = useRef<{ key: string; id: string } | null>(null);
 
   // The house picture draws the driveway they described in onboarding.
@@ -124,8 +122,9 @@ export default function PostJob() {
     if (!location) return setError("Add your home address in Profile → Properties before posting.");
     if (!services.length) return setError("Choose at least one area to clear.");
     if (!asap && hour == null) return setError("Choose a time for the visit.");
-    const when = new Date(DAYS[day]);
+    const when = new Date(days[day]);
     if (!asap) when.setHours(hour!, 0, 0, 0);
+    if (!asap && when <= new Date()) return setError("That time has passed. Pick a later one.");
     const payload = {
       serviceLocation: location,
       serviceTypes: services,
@@ -169,19 +168,18 @@ export default function PostJob() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      {/* No swiping the sheet away while the post is on its way. */}
+      <Stack.Screen options={{ gestureEnabled: !busy }} />
       {sync.node}
-      <View style={styles.titleRow}>
-        <Pressable accessibilityRole="button" hitSlop={10} onPress={() => router.back()} style={styles.cancel}>
-          <Text style={{ color: colors.accent, fontSize: 17 }}>Cancel</Text>
-        </Pressable>
-        <Text accessibilityRole="header" style={[type.headline, { fontSize: 17 }]}>Post a job</Text>
+      <View style={{ paddingHorizontal: space.lg }}>
+        <SheetHeader title="Post a job" disabled={busy} onPress={() => router.back()} />
       </View>
 
       <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.lg, paddingBottom: 140 }}>
         {/* Their properties along the top; the map below shows the one chosen. */}
         {profile?.role === "client" ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-            <Chip label="Main house" icon="house.fill" selected={placeId === "home"} onPress={() => setPlaceId("home")} />
+            {home ? <Chip label="Main house" icon="house.fill" selected={placeId === "home"} onPress={() => setPlaceId("home")} /> : null}
             {properties.map((p) => (
               <Chip key={p.id} label={p.label} selected={placeId === p.id} onPress={() => { setPlaceId(p.id); const s = bookable(p.serviceTypes); if (s.length) setServices(s); }} />
             ))}
@@ -225,25 +223,7 @@ export default function PostJob() {
         {/* 3 · When. */}
         <Section title="When">
           <Segment options={[["asap", "ASAP", "bolt.fill"], ["later", "Schedule", "calendar"]]} value={asap ? "asap" : "later"} onChange={(v) => setAsap(v === "asap")} />
-          {!asap ? (
-            <>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                {DAYS.map((d, i) => (
-                  <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: day === i }} accessibilityLabel={i === 0 ? "Today" : d.toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" })} onPress={() => { setDay(i); setHour(null); }} style={[styles.day, day === i && { backgroundColor: colors.ink }]}>
-                    <Text style={{ fontSize: 13, color: day === i ? "#fff" : colors.muted, fontWeight: "600" }}>{i === 0 ? "Today" : d.toLocaleDateString("en-CA", { weekday: "short" })}</Text>
-                    <Text style={{ fontSize: 18, fontWeight: "800", color: day === i ? "#fff" : colors.ink }}>{d.getDate()}</Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
-              {hoursForDay.length ? (
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-                  {hoursForDay.map((h) => <Chip key={h} label={hourName(h)} selected={hour === h} onPress={() => setHour(h)} />)}
-                </ScrollView>
-              ) : (
-                <Text style={type.caption}>No times left today. Choose another day.</Text>
-              )}
-            </>
-          ) : null}
+          {!asap ? <DayTimePicker days={days} day={day} hours={hoursForDay} hour={hour} onDay={(i) => { setDay(i); setHour(null); }} onHour={setHour} /> : null}
         </Section>
 
         {/* 4 · Price, in $5 steps. */}
@@ -278,12 +258,7 @@ export default function PostJob() {
       {/* Change the address: the same map as onboarding (search, locate me, or move the pin). */}
       <Modal visible={moving} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setMoving(false)}>
         <View style={{ flex: 1, backgroundColor: colors.bg, paddingHorizontal: 24, paddingBottom: insets.bottom + space.md, gap: space.md }}>
-          <View style={styles.titleRow}>
-            <Pressable accessibilityRole="button" hitSlop={10} onPress={() => setMoving(false)} style={[styles.cancel, { left: 0 }]}>
-              <Text style={{ color: colors.accent, fontSize: 17 }}>Cancel</Text>
-            </Pressable>
-            <Text accessibilityRole="header" style={[type.headline, { fontSize: 17 }]}>Where’s the job?</Text>
-          </View>
+          <SheetHeader title="Where’s the job?" onPress={() => setMoving(false)} />
           <View style={{ flex: 1 }}>
             <HomeMap value={draft} onChange={setDraft} />
           </View>
@@ -294,12 +269,7 @@ export default function PostJob() {
       {/* The onboarding picture of their home: tap the driveway, walkway, sidewalk or patio. */}
       <Modal visible={picking} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setPicking(false)}>
         <View style={{ flex: 1, backgroundColor: colors.bg, paddingHorizontal: 24, paddingBottom: insets.bottom + space.md, gap: space.md }}>
-          <View style={styles.titleRow}>
-            <Text accessibilityRole="header" style={[type.headline, { fontSize: 17 }]}>What needs clearing?</Text>
-            <Pressable accessibilityRole="button" hitSlop={10} onPress={() => setPicking(false)} style={[styles.cancel, { left: undefined, right: 0 }]}>
-              <Text style={{ color: colors.accent, fontSize: 17, fontWeight: "600" }}>Done</Text>
-            </Pressable>
-          </View>
+          <SheetHeader title="What needs clearing?" action="Done" side="right" onPress={() => setPicking(false)} />
           <Text style={[type.callout, { color: colors.muted, textAlign: "center" }]}>Tap the parts of your home to clear.</Text>
           <YardPicker value={services} onChange={setServices} cars={cars} layout={layout} />
           <Button title={services.length ? `Done · ${services.length} area${services.length === 1 ? "" : "s"}` : "Choose at least one"} disabled={!services.length} onPress={() => setPicking(false)} />
@@ -309,7 +279,6 @@ export default function PostJob() {
   );
 }
 
-const hourName = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString("en-CA", { hour: "numeric" });
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -346,8 +315,6 @@ function StepButton({ icon, label, disabled, onPress }: { icon: SymbolName; labe
 }
 
 const styles = StyleSheet.create({
-  titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", minHeight: 52, paddingTop: space.sm },
-  cancel: { position: "absolute", left: space.lg, top: space.sm, bottom: 0, justifyContent: "center" },
   mapCard: { borderRadius: radius.lg, overflow: "hidden", borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
   mapBox: { height: 170, backgroundColor: colors.surfaceAlt },
   addressRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: space.md, height: 50, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
@@ -355,7 +322,6 @@ const styles = StyleSheet.create({
   bubble: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.accentSoft, alignItems: "center", justifyContent: "center" },
   segment: { flexDirection: "row", gap: 6, padding: 4, borderRadius: radius.md + 4, backgroundColor: colors.surfaceAlt },
   segmentItem: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 46, borderRadius: radius.md, borderWidth: 1.5, borderColor: "transparent" },
-  day: { minWidth: 54, paddingVertical: 6, borderRadius: radius.md, alignItems: "center", backgroundColor: colors.surfaceAlt },
   notes: { minHeight: 72, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, fontSize: 16, color: colors.ink, textAlignVertical: "top" },
   footer: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: space.lg, paddingTop: space.md, backgroundColor: colors.surface, borderTopWidth: 0.5, borderTopColor: colors.border, gap: space.sm },
 });

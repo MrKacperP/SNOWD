@@ -2,7 +2,7 @@ import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { ActionSheetIOS, Alert, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActionSheetIOS, Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { jobDisplayPrice } from "@/lib/marketplacePricing";
 import { SERVICE_LABELS } from "@/lib/types";
@@ -15,11 +15,12 @@ import { RateJob } from "~/components/RateJob";
 import { paymentActions } from "~/lib/jobActions";
 import { TabHeader } from "~/components/TabHeader";
 import { Avatar, Badge, Button, Card, Empty, Icon, Loading, Notice, Screen } from "~/components/ui";
+import { PhotoViewer } from "~/components/Sheets";
 import { useAuth } from "~/context/auth";
 import { api } from "~/lib/api";
 import { personName, useJob, usePeople } from "~/lib/data";
 import { money } from "~/lib/format";
-import { colors, radius, shadow, space, stepColor, type } from "~/lib/theme";
+import { colors, radius, shadow, space, stepColor, tap, type } from "~/lib/theme";
 import { useAppTheme } from "~/lib/appearance";
 
 type IconName = Parameters<typeof Icon>[0]["name"];
@@ -42,14 +43,22 @@ export default function JobScreen() {
   const actionState = useJobActions(job);
   const payState = useJobActions(job, { list: paymentActions });
 
-  if (loading) return <Loading />;
-  if (!job)
+  const goBack = () => (router.canGoBack() ? router.back() : router.replace("/jobs"));
+  // Loading and missing orders keep the header, so there's always a way back.
+  if (loading || !job)
     return (
-      <Screen>
-        <Empty icon="doc.questionmark" title="We couldn’t find this order" body="It may have been removed. Your other orders are safe." action={<Button title="See my orders" onPress={() => router.replace("/jobs")} />} />
-      </Screen>
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        <Stack.Screen options={{ title: "Order", headerShown: false }} />
+        <TabHeader title="Order" onBack={goBack} />
+        {loading ? (
+          <Loading />
+        ) : (
+          <Empty icon="doc.questionmark" title="We couldn’t find this order" body="It may have been removed. Your other orders are safe." action={<Button title="See my orders" onPress={() => router.replace("/jobs")} />} />
+        )}
+      </View>
     );
 
+  const underWay = job.status === "en-route" || job.status === "in-progress";
   const cancelOrder = async () => {
     setBusy("cancel");
     setError("");
@@ -139,13 +148,13 @@ export default function JobScreen() {
       <Stack.Screen options={{ title: `Order #${orderNumber(job)}`, headerShown: false }} />
       {actionState.sync}
       {payState.sync}
-      <Screen contentInsetAdjustmentBehavior="never" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentStyle={{ padding: 0, gap: space.md, paddingBottom: hasBar ? (barState.actions.length && payState.actions.length ? 172 : 104) + insets.bottom : space.xl }} onRefresh={() => undefined}>
+      <Screen contentInsetAdjustmentBehavior="never" automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentStyle={{ padding: 0, gap: space.md, paddingBottom: hasBar ? (barState.actions.length && payState.actions.length ? 172 : 104) + insets.bottom : space.xl }}>
         {/* The order number on a coloured band: back on the left, the "…" menu on the right. */}
         <TabHeader
           tone={headerTone}
           title={`Order #${orderNumber(job)}`}
           subtitle={eta || undefined}
-          onBack={() => (router.canGoBack() ? router.back() : router.replace("/jobs"))}
+          onBack={goBack}
           footer={
             <Card style={{ gap: space.md }}>
               {/* Where the order stands: the bar, then only the step happening now. */}
@@ -158,7 +167,7 @@ export default function JobScreen() {
                   <Text style={type.caption}>{operator ? "Customer" : "Your shoveler"}</Text>
                   <Text style={[type.headline, { fontSize: 17 }]} numberOfLines={1}>{personName(other)}</Text>
                 </View>
-                <RoundAction icon="bubble.left.fill" label="Message" onPress={() => router.push(`/chat/${job.chatId}`)} />
+                {job.chatId ? <RoundAction icon="bubble.left.fill" label="Message" onPress={() => router.push(`/chat/${job.chatId}`)} /> : null}
                 {phone ? <RoundAction icon="phone.fill" label="Call" onPress={() => void Linking.openURL(`tel:${phone.replace(/[^\d+]/g, "")}`)} /> : null}
                 {fullAddress && !closed && !showMap ? <RoundAction icon="arrow.triangle.turn.up.right.diamond.fill" label="Directions" onPress={openMap} /> : null}
               </View>
@@ -207,8 +216,14 @@ export default function JobScreen() {
 
           {/* The customer rates a finished job once; it shows on the shoveler's profile. */}
           {job.status === "completed" && !operator ? <RateJob job={job} name={personName(other)} /> : null}
-          {!closed ? (
-            <Pressable accessibilityRole="button" disabled={busy === "cancel"} onPress={confirmCancel} hitSlop={6} style={{ alignSelf: "center", paddingVertical: 4, paddingHorizontal: 12 }}>
+          {/* The server only cancels before the shoveler heads out; after that, support does it. */}
+          {!closed && underWay ? (
+            <Pressable accessibilityRole="button" onPress={() => router.push("/settings/support")} style={styles.textAction}>
+              <Text style={{ color: colors.accent, fontWeight: "700", fontSize: 15 }}>Need to cancel? Contact support</Text>
+            </Pressable>
+          ) : null}
+          {!closed && !underWay ? (
+            <Pressable accessibilityRole="button" disabled={busy === "cancel"} onPress={confirmCancel} style={styles.textAction}>
               <Text style={{ color: colors.danger, fontWeight: "700", fontSize: 15 }}>{busy === "cancel" ? "Cancelling…" : "Cancel this order"}</Text>
             </Pressable>
           ) : null}
@@ -226,14 +241,7 @@ export default function JobScreen() {
       ) : null}
 
       {/* The finished-work photo, full screen on tap. */}
-      {job.completionPhotoUrl ? (
-        <Modal visible={photoOpen} transparent animationType="fade" onRequestClose={() => setPhotoOpen(false)}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Close photo" onPress={() => setPhotoOpen(false)} style={styles.viewer}>
-            <Image accessibilityLabel="Photo of the finished work" source={{ uri: job.completionPhotoUrl }} style={{ width: "100%", aspectRatio: 3 / 4, maxHeight: "80%" }} contentFit="contain" />
-            <Text style={{ color: "#fff", fontWeight: "600", fontSize: 15 }}>Tap to close</Text>
-          </Pressable>
-        </Modal>
-      ) : null}
+      <PhotoViewer uri={photoOpen ? job.completionPhotoUrl || "" : ""} label="Photo of the finished work" onClose={() => setPhotoOpen(false)} />
     </View>
   );
 }
@@ -271,10 +279,10 @@ function Detail({ icon, label, value, last, onPress }: { icon: IconName; label: 
 }
 
 const styles = StyleSheet.create({
+  textAction: { alignSelf: "center", minHeight: tap, justifyContent: "center", paddingHorizontal: space.md },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
   round: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center", backgroundColor: colors.accentSoft },
   detail: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: space.lg, paddingVertical: 11, minHeight: 46, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   thumb: { width: 44, height: 44, borderRadius: radius.sm, backgroundColor: colors.surfaceAlt },
-  viewer: { flex: 1, backgroundColor: "rgba(0,0,0,0.92)", alignItems: "center", justifyContent: "center", gap: space.lg, padding: space.lg },
   bar: { position: "absolute", left: 0, right: 0, bottom: 0, gap: 10, paddingHorizontal: space.lg, paddingTop: space.md, backgroundColor: "rgba(255,255,255,0.97)", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, borderTopLeftRadius: 24, borderTopRightRadius: 24, ...shadow, shadowOpacity: 0.12, shadowOffset: { width: 0, height: -4 } },
 });

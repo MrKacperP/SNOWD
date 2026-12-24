@@ -1,6 +1,6 @@
 import { useMarketplacePolicy } from "@/lib/useMarketplacePolicy";
 import * as Haptics from "expo-haptics";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -8,24 +8,19 @@ import { calculateServicePrice } from "@/lib/marketplacePricing";
 import { formatServiceAddress, profileLocation, type ServiceLocation } from "@/lib/serviceLocations";
 import { SERVICE_LABELS, SHOVELING_SERVICES, type ClientProfile, type OperatorProfile, type ServiceType } from "@/lib/types";
 import { useProfileSync } from "~/components/ProfileSync";
-import { Avatar, Button, Chip, Icon, Loading, Notice } from "~/components/ui";
+import { DayTimePicker, hourName } from "~/components/DayTimePicker";
+import { Avatar, Button, Chip, Empty, Icon, Loading, Notice, SheetHeader } from "~/components/ui";
 import type { SymbolViewProps } from "expo-symbols";
 import { useAuth } from "~/context/auth";
 import { api, requestId, API_URL } from "~/lib/api";
 import { getPublicProfile } from "~/lib/publicProfiles";
-import { money } from "~/lib/format";
+import { money, nextWeek } from "~/lib/format";
 import { quoteFor } from "~/lib/operators";
 import { useProperties } from "~/lib/properties";
 import { colors, radius, space, type } from "~/lib/theme";
 
 type SymbolName = SymbolViewProps["name"];
 
-const DAYS = Array.from({ length: 7 }, (_, i) => {
-  const d = new Date();
-  d.setDate(d.getDate() + i);
-  d.setHours(0, 0, 0, 0);
-  return d;
-});
 /** Keep only areas the company clears; if none are left, start with the driveway (or their first area). */
 function offeredBy(op: OperatorProfile | null) {
   return SHOVELING_SERVICES.map(([value]) => value as ServiceType).filter((value) => !op?.serviceTypes?.length || op.serviceTypes.includes(value));
@@ -52,30 +47,41 @@ export default function Book() {
   const [busy, setBusy] = useState(false);
   const sync = useProfileSync();
   const [error, setError] = useState("");
+  const [missing, setMissing] = useState("");
+  const days = nextWeek();
   const attempt = useRef<{ key: string; id: string } | null>(null);
   const home = profileLocation(profile as Partial<ClientProfile> | null);
   // Book at the main house or any saved property, as on the website.
   const { properties } = useProperties(profile?.role === "client");
   const [placeId, setPlaceId] = useState("home");
+  // A message about the last try goes away as soon as they change something.
+  useEffect(() => setError(""), [asap, day, hour, method, placeId, services]);
   const place = properties.find((p) => p.id === placeId);
   const location: ServiceLocation | null = place
     ? { address: place.address, city: place.city, province: place.province, postalCode: place.postalCode, ...(place.lat != null && place.lng != null ? { lat: place.lat, lng: place.lng } : {}), propertySize: place.propertySize || "medium" }
     : home;
 
-  useEffect(() => {
-    if (!uid) return;
-    void getPublicProfile(uid).then((found) => {
-      if (!found) return;
+  const loadOperator = () => {
+    setMissing("");
+    if (!uid) return setMissing("This company couldn’t be found.");
+    getPublicProfile(uid).then((found) => {
+      if (!found) return setMissing("This company isn’t taking requests any more.");
       const op = { ...found, uid } as OperatorProfile;
       setOperator(op);
       setServices((list) => fitServices(list, op));
       if (quoteFor(op, profile).card) setMethod("credit");
-    });
-  }, [uid]); // eslint-disable-line react-hooks/exhaustive-deps
+    }).catch(() => setMissing("Couldn’t load this company. Check your connection and try again."));
+  };
+  useEffect(loadOperator, [uid]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const offered = useMemo(() => SHOVELING_SERVICES.filter(([value]) => !operator?.serviceTypes?.length || operator.serviceTypes.includes(value)), [operator]);
-  if (!operator) return <Loading />;
-
+  if (!operator)
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg, paddingHorizontal: space.lg }}>
+        <SheetHeader title="Request service" onPress={() => router.back()} />
+        {missing ? <Empty icon="person.2.slash" title={missing} action={<Button title="Try again" small onPress={loadOperator} />} /> : <Loading />}
+      </View>
+    );
 
   const quote = quoteFor(operator, place ? { ...profile!, propertyDetails: { ...profile?.propertyDetails, propertySize: location?.propertySize || "medium" } } as typeof profile : profile, services);
   const total = currentQuote(quote.base, method).price;
@@ -90,8 +96,9 @@ export default function Book() {
     if (!location) return setError("Add your home address in Profile → Properties before booking.");
     if (!services.length) return setError("Choose at least one area to clear.");
     if (!asap && hour == null) return setError("Choose a time for the visit.");
-    const when = new Date(DAYS[day]);
+    const when = new Date(days[day]);
     if (!asap) when.setHours(hour!, 0, 0, 0);
+    if (!asap && when <= new Date()) return setError("That time has passed. Pick a later one.");
     const payload = {
       operatorId: operator.uid,
       scheduleMode: asap ? "asap" : "scheduled",
@@ -148,13 +155,11 @@ export default function Book() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      {/* No swiping the sheet away while the request is on its way. */}
+      <Stack.Screen options={{ gestureEnabled: !busy }} />
       {sync.node}
-      {/* The sheet's title row, with a plain way out. */}
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", minHeight: 52, paddingHorizontal: space.lg, paddingTop: space.sm }}>
-        <Pressable accessibilityRole="button" hitSlop={10} onPress={() => router.back()} style={{ position: "absolute", left: space.lg, top: space.sm, bottom: 0, justifyContent: "center" }}>
-          <Text style={{ color: colors.accent, fontSize: 17 }}>Cancel</Text>
-        </Pressable>
-        <Text accessibilityRole="header" style={[type.headline, { fontSize: 17 }]}>Request service</Text>
+      <View style={{ paddingHorizontal: space.lg }}>
+        <SheetHeader title="Request service" disabled={busy} onPress={() => router.back()} />
       </View>
       <ScrollView contentInsetAdjustmentBehavior="never" alwaysBounceVertical={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: space.lg, paddingTop: space.sm, gap: space.md + 2, paddingBottom: 120 }}>
         {/* Who you're asking, in a card so it never blends into the nav bar. */}
@@ -196,34 +201,7 @@ export default function Book() {
             <Tile icon="bolt.fill" title="ASAP" body="Next available" selected={asap} onPress={() => setAsap(true)} />
             <Tile icon="calendar" title="Schedule" body={!asap && hour != null ? `${dayName(day)}, ${hourName(hour)}` : "Pick a day"} selected={!asap} onPress={() => setAsap(false)} />
           </View>
-          {!asap ? (
-            <>
-              <Strip>
-                {DAYS.map((d, i) => (
-                  <Pressable
-                    key={i}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: day === i }}
-                    accessibilityLabel={i === 0 ? "Today" : d.toLocaleDateString("en-CA", { weekday: "long", month: "long", day: "numeric" })}
-                    onPress={() => { setDay(i); setHour(null); }}
-                    style={{ minWidth: 54, paddingVertical: 6, borderRadius: radius.md, alignItems: "center", backgroundColor: day === i ? colors.ink : colors.surfaceAlt }}
-                  >
-                    <Text style={{ fontSize: 13, color: day === i ? "#fff" : colors.muted, fontWeight: "600" }}>{i === 0 ? "Today" : d.toLocaleDateString("en-CA", { weekday: "short" })}</Text>
-                    <Text style={{ fontSize: 18, fontWeight: "800", color: day === i ? "#fff" : colors.ink }}>{d.getDate()}</Text>
-                  </Pressable>
-                ))}
-              </Strip>
-              {hoursForDay.length ? (
-                <Strip>
-                  {hoursForDay.map((h) => (
-                    <Chip key={h} label={hourName(h)} selected={hour === h} onPress={() => setHour(h)} />
-                  ))}
-                </Strip>
-              ) : (
-                <Text style={type.caption}>No times left today. Choose another day.</Text>
-              )}
-            </>
-          ) : null}
+          {!asap ? <DayTimePicker days={days} day={day} hours={hoursForDay} hour={hour} onDay={(i) => { setDay(i); setHour(null); }} onHour={setHour} /> : null}
         </Part>
 
         <Part title="Payment">
@@ -271,8 +249,7 @@ export default function Book() {
   );
 }
 
-const dayName = (i: number) => (i === 0 ? "Today" : i === 1 ? "Tomorrow" : DAYS[i].toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" }));
-const hourName = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString("en-CA", { hour: "numeric" });
+const dayName = (i: number) => (i === 0 ? "Today" : i === 1 ? "Tomorrow" : nextWeek()[i].toLocaleDateString("en-CA", { weekday: "short", month: "short", day: "numeric" }));
 
 /** A round icon that leads a line of plain information (not a choice). */
 function Bubble({ icon }: { icon: SymbolName }) {

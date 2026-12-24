@@ -45,7 +45,7 @@ export default function Board() {
             <Notice text={error} />
             {!available ? <Notice tone="orange" text="Finish ID verification to see and take jobs from the board." /> : null}
             {loading ? <CardSkeletons /> : null}
-            {!loading && !posts.length && available ? (
+            {!loading && !error && !posts.length && available ? (
               <Empty icon="megaphone" title="No open jobs right now" body={hidden.size ? "You passed on the rest. New requests from homeowners in your area show up here, and we notify you." : "When a homeowner in your area posts a job, it shows up here and we notify you. This page refreshes on its own."} />
             ) : null}
             {posts.map((post) => (

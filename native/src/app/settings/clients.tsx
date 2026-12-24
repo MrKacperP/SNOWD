@@ -4,7 +4,7 @@ import { Contact, ContactField, ContactsSortOrder, requestPermissionsAsync } fro
 import * as Haptics from "expo-haptics";
 import { Stack, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Linking, Modal, Pressable, Share, StyleSheet, Text, TextInput, View } from "react-native";
+import { Linking, Modal, Platform, Pressable, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SnowdCode } from "~/components/SnowdCode";
 import { TabHeader } from "~/components/TabHeader";
@@ -13,10 +13,14 @@ import { useAuth } from "~/context/auth";
 import { useAppTheme } from "~/lib/appearance";
 import { inviteLink } from "~/lib/invite";
 import { scanPenguinCode } from "~/lib/penguinScan";
+import { askForSettings } from "~/lib/photos";
 import { colors, radius, space, type } from "~/lib/theme";
 
 /** Pulls the person's id out of a scanned SNOWD code (https://…/i/<uid> or snowd://invite/<uid>). */
 const uidFromCode = (data: string) => data.match(/\/i\/([^/?#]+)/)?.[1] || data.match(/^snowd:\/\/invite\/([^/?#]+)/)?.[1] || "";
+
+/** Opens Messages with the text written. iPhone wants "&" before the body, Android wants "?". */
+const smsLink = (phone: string, body: string) => `sms:${phone.replace(/[^\d+]/g, "")}${Platform.OS === "android" ? "?" : "&"}body=${encodeURIComponent(body)}`;
 
 /**
  * Invite people to SNOWD, Snapchat-style: your SNOWD code (a QR with the moving penguin in the middle) to
@@ -45,7 +49,10 @@ export default function Invite() {
   const [invited, setInvited] = useState<string[]>([]);
   const loadContacts = async () => {
     const { granted } = await requestPermissionsAsync();
-    if (!granted) return setContactsDenied(true);
+    if (!granted) {
+      setContactsDenied(true);
+      return askForSettings("Contacts access is off", "Turn on Contacts for SNOWD in Settings to invite people you know.");
+    }
     const all = await Contact.getAllDetails([ContactField.FULL_NAME, ContactField.PHONES], { sortOrder: ContactsSortOrder.GivenName }).catch(() => []);
     setContacts(
       all
@@ -60,8 +67,7 @@ export default function Invite() {
   const inviteText = operator ? `Book your snow clearing with ${name} on SNOWD: ${link}` : `Join me on SNOWD, the easy way to get snow cleared: ${link}`;
   const inviteContact = (c: { id: string; name: string; phone: string }) => {
     setInvited((x) => [...x, c.id]);
-    const body = encodeURIComponent(`Hi ${c.name.split(" ")[0]}! ${inviteText}`);
-    void Linking.openURL(`sms:${c.phone.replace(/[^\d+]/g, "")}&body=${body}`).catch(() => share(c.name.split(" ")[0]));
+    void Linking.openURL(smsLink(c.phone, `Hi ${c.name.split(" ")[0]}! ${inviteText}`)).catch(() => share(c.name.split(" ")[0]));
   };
 
   const copy = async () => {
@@ -75,10 +81,10 @@ export default function Invite() {
       message: operator ? `${to ? `Hi ${to}! ` : ""}Book your snow clearing with ${name} on SNOWD: ${link}` : `${to ? `Hi ${to}! ` : ""}Add me on SNOWD, the easy way to get snow cleared: ${link}`,
       url: link,
     }).catch(() => {});
-  const text = () => void Linking.openURL(`sms:&body=${encodeURIComponent(inviteText)}`).catch(() => share());
+  const text = () => void Linking.openURL(smsLink("", inviteText)).catch(() => share());
   const scan = async () => {
     const status = permission?.granted ? permission : await requestPermission();
-    if (!status.granted) return;
+    if (!status.granted) return askForSettings("Camera access is off", "Turn on Camera for SNOWD in Settings to scan codes.");
     handled.current = false;
     setScanning(true);
   };

@@ -31,6 +31,10 @@ type AuthState = {
   profile: Profile;
   /** True until both the session and the profile document have loaded. */
   loading: boolean;
+  /** The profile can't be reached (still `loading`). Never the same as "no profile", which starts setup. */
+  unreachable: boolean;
+  /** Tries to load the profile again. */
+  retry: () => void;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (name: string, email: string, password: string) => Promise<void>;
   signInWithApple: () => Promise<void>;
@@ -70,6 +74,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile>(null);
   const [loading, setLoading] = useState(true);
+  const [unreachable, setUnreachable] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   // What others see (publicProfiles) is rebuilt on the server whenever this private profile changes.
   usePublicProfileSync(user?.uid, profile as Record<string, unknown> | null);
 
@@ -78,6 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const stopAuth = onAuthStateChanged(auth, (next) => {
       stopProfile?.();
       setUser(next);
+      setUnreachable(false);
       if (!next) {
         setProfile(null);
         setLoading(false);
@@ -87,28 +94,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const ref = doc(db, "users", next.uid);
       stopProfile = onSnapshot(
         ref,
+        // Metadata changes too, so a new account's "no profile" from the server still arrives after a cached one.
+        { includeMetadataChanges: true },
         (snap) => {
+          // Offline, Firestore says "doesn't exist" from its empty cache. Treating that as a new account would
+          // send people into setup, and finishing setup replaces their real profile.
+          if (!snap.exists() && snap.metadata.fromCache) return setUnreachable(true);
+          setUnreachable(false);
           const data = snap.exists() ? ({ ...snap.data(), uid: snap.id } as Profile) : null;
           setProfile(data);
           setLoading(false);
         },
-        () => {
-          setProfile(null);
-          setLoading(false);
-        },
+        () => setUnreachable(true),
       );
     });
     return () => {
       stopAuth();
       stopProfile?.();
     };
-  }, []);
+  }, [attempt]);
 
   const value = useMemo<AuthState>(
     () => ({
       user,
       profile,
       loading,
+      unreachable,
+      retry: () => {
+        setUnreachable(false);
+        setAttempt((n) => n + 1);
+      },
       signInWithEmail: async (email, password) => {
         await signInWithEmailAndPassword(auth, email.trim(), password);
       },
@@ -162,7 +177,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         await firebaseSignOut(auth);
       },
     }),
-    [user, profile, loading],
+    [user, profile, loading, unreachable],
   );
 
   return <AuthContext value={value}>{children}</AuthContext>;

@@ -1,18 +1,20 @@
 import { usePresence } from "~/lib/presence";
+import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { collection, doc, increment, Timestamp, updateDoc, writeBatch } from "firebase/firestore";
+import { collection, deleteField, doc, increment, Timestamp, updateDoc, writeBatch } from "firebase/firestore";
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, Alert, FlatList, Linking, Modal, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, FlatList, Linking, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
-import Animated, { FadeIn, interpolate, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from "react-native-reanimated";
+import Animated, { FadeIn, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ChatMessage, Job } from "@/lib/types";
 import { dateMillis, isOpenOrder, orderLabel, orderNumber } from "@/lib/workOrders";
 import { ProgressBar } from "~/components/OrderProgress";
 import { clock, LiveWaveform, useVoiceRecorder, VoicePlayer, type VoiceNote } from "~/components/Voice";
 import { Avatar, Icon, Loading } from "~/components/ui";
+import { HalfSheet, PhotoViewer } from "~/components/Sheets";
 import { useAuth } from "~/context/auth";
 import { api } from "~/lib/api";
 import { personName, useChat, useJobs, useMessages, usePeople } from "~/lib/data";
@@ -22,7 +24,7 @@ import { clockTime, dayLabel } from "~/lib/format";
 import { useBlocked, useSafety } from "~/lib/safety";
 import { isObjectionable, OBJECTIONABLE_NOTE } from "@/lib/moderation";
 import { chatUploadFolder, chooseUpload, storageName, uploadFile } from "~/lib/uploads";
-import { colors, radius, space, stepColor, type } from "~/lib/theme";
+import { brand, colors, radius, space, stepColor, type } from "~/lib/theme";
 
 const REACTIONS = ["👍", "❤️", "😂", "🙏", "❄️"];
 const PERSON_TYPES = ["text", "image", "voice", "file"];
@@ -188,11 +190,10 @@ export default function ChatScreen() {
 
   const react = async (message: ChatMessage, emoji: string) => {
     setSelected(null);
-    const next = { ...(message.reactions || {}) };
-    if (next[uid] === emoji) delete next[uid];
-    else next[uid] = emoji;
+    const mine = message.reactions?.[uid];
     void Haptics.selectionAsync();
-    await updateDoc(doc(db, "messages", message.id), { reactions: next }).catch(() => {});
+    // Only our own entry is written, so two people reacting at once never erase each other.
+    await updateDoc(doc(db, "messages", message.id), { [`reactions.${uid}`]: mine === emoji ? deleteField() : emoji }).catch(() => Alert.alert("Couldn’t add your reaction", "Check your connection and try again."));
   };
 
   if (!chatId) return <Loading />;
@@ -293,9 +294,9 @@ export default function ChatScreen() {
               <View style={{ width: 3, alignSelf: "stretch", borderRadius: 2, backgroundColor: colors.accent }} />
               <View style={{ flex: 1 }}>
                 <Text style={{ color: colors.accent, fontWeight: "700", fontSize: 13 }}>Replying to {replyTo.senderId === uid ? "yourself" : replyTo.senderName}</Text>
-                <Text style={type.caption} numberOfLines={1}>{replyTo.type === "text" ? replyTo.content : replyTo.type === "file" ? replyTo.metadata?.fileName || "File" : "Photo"}</Text>
+                <Text style={type.caption} numberOfLines={1}>{replyTo.type === "text" ? replyTo.content : replyTo.type === "file" ? replyTo.metadata?.fileName || "File" : replyTo.type === "voice" ? "Voice message" : "Photo"}</Text>
               </View>
-              <Pressable hitSlop={10} onPress={() => setReplyTo(null)}>
+              <Pressable hitSlop={13} accessibilityRole="button" accessibilityLabel="Cancel reply" onPress={() => setReplyTo(null)}>
                 <Icon name="xmark.circle.fill" size={18} color={colors.faint} />
               </Pressable>
             </View>
@@ -400,18 +401,18 @@ export default function ChatScreen() {
         </Animated.View>
       </Animated.View>
 
-      <Modal visible={!!selected} transparent animationType="fade" onRequestClose={() => setSelected(null)}>
-        <Pressable style={styles.scrim} onPress={() => setSelected(null)}>
-          <View style={styles.sheet}>
+      <HalfSheet open={!!selected} onClose={() => setSelected(null)}>
+        <View style={{ gap: space.md }}>
             <View style={{ flexDirection: "row", justifyContent: "space-around" }}>
               {REACTIONS.map((emoji) => (
-                <Pressable key={emoji} onPress={() => selected && void react(selected, emoji)} style={[styles.reaction, selected?.reactions?.[uid] === emoji && { backgroundColor: colors.accentSoft }]}>
+                <Pressable key={emoji} accessibilityRole="button" accessibilityLabel={`React ${emoji}`} accessibilityState={{ selected: selected?.reactions?.[uid] === emoji }} onPress={() => selected && void react(selected, emoji)} style={[styles.reaction, selected?.reactions?.[uid] === emoji && { backgroundColor: colors.accentSoft }]}>
                   <Text style={{ fontSize: 26 }}>{emoji}</Text>
                 </Pressable>
               ))}
             </View>
             <Pressable
               style={styles.sheetRow}
+              accessibilityRole="button"
               onPress={() => {
                 setReplyTo(selected);
                 setSelected(null);
@@ -421,6 +422,19 @@ export default function ChatScreen() {
               <Icon name="arrowshape.turn.up.left" size={18} color={colors.ink} />
               <Text style={type.body}>Reply</Text>
             </Pressable>
+            {selected?.type === "text" ? (
+              <Pressable
+                style={styles.sheetRow}
+                accessibilityRole="button"
+                onPress={() => {
+                  void Clipboard.setStringAsync(selected.content);
+                  setSelected(null);
+                }}
+              >
+                <Icon name="doc.on.doc" size={18} color={colors.ink} />
+                <Text style={type.body}>Copy</Text>
+              </Pressable>
+            ) : null}
             {selected && selected.senderId !== uid ? (
               <Pressable
                 style={styles.sheetRow}
@@ -436,18 +450,10 @@ export default function ChatScreen() {
                 <Text style={[type.body, { color: colors.danger }]}>Report message</Text>
               </Pressable>
             ) : null}
-          </View>
-        </Pressable>
-      </Modal>
+        </View>
+      </HalfSheet>
 
-      <Modal visible={!!viewer} transparent animationType="fade" onRequestClose={() => setViewer("")}>
-        <Pressable style={{ flex: 1, backgroundColor: "#000" }} onPress={() => setViewer("")}>
-          <Image source={{ uri: viewer }} style={{ flex: 1 }} contentFit="contain" />
-          <View style={{ position: "absolute", top: insets.top + 12, right: 20 }}>
-            <Icon name="xmark.circle.fill" size={30} color="#fff" />
-          </View>
-        </Pressable>
-      </Modal>
+      <PhotoViewer uri={viewer} onClose={() => setViewer("")} />
     </>
   );
 }
@@ -464,10 +470,10 @@ function OrderStatusBar({ job, open, onPress }: { job: Job; open: boolean; onPre
         </View>
         <View style={{ flex: 1 }}>
           <Text style={{ fontWeight: "800", color: tone.text, fontSize: 15 }} numberOfLines={1}>{label}</Text>
-          <Text style={[type.caption, { fontSize: 13 }]} numberOfLines={1}>Order #{orderNumber(job)} · {open ? "Active chat · tap to track" : "Messages are kept here"}</Text>
+          <Text style={[type.caption, { fontSize: 13 }]} numberOfLines={1}>Order #{orderNumber(job)} · {open ? "Tap to track" : "Messages are kept here"}</Text>
         </View>
         <View style={[styles.statePill, { backgroundColor: open ? colors.mintSoft : colors.surfaceAlt }]}>
-          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: open ? "#22c55e" : colors.faint }} />
+          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: open ? brand.liveBright : colors.faint }} />
           <Text style={{ fontSize: 12, fontWeight: "800", color: open ? colors.mint : colors.muted }}>{open ? "ACTIVE" : "CLOSED"}</Text>
         </View>
       </View>
@@ -485,7 +491,7 @@ function Bubble({ message, mine, first, last, onLongPress, onOpenImage }: { mess
           <Text style={{ color: colors.muted, fontSize: 13, textAlign: "center", lineHeight: 18 }}>{message.content}</Text>
         </View>
         {image ? (
-          <Pressable onPress={() => onOpenImage(image)}>
+          <Pressable accessibilityRole="imagebutton" accessibilityLabel="Photo. Open" onPress={() => onOpenImage(image)}>
             <Image source={{ uri: image }} style={{ width: 200, height: 150, borderRadius: radius.md }} contentFit="cover" />
           </Pressable>
         ) : null}
@@ -495,7 +501,18 @@ function Bubble({ message, mine, first, last, onLongPress, onOpenImage }: { mess
   const reactions = Object.values(message.reactions || {});
   return (
     <View style={{ alignItems: mine ? "flex-end" : "flex-start", marginTop: first ? 10 : 2 }}>
-      <Pressable onLongPress={onLongPress} delayLongPress={250} onPress={image ? () => onOpenImage(image) : undefined} style={{ maxWidth: "80%" }}>
+      <Pressable
+        // Voice notes and files have their own button inside, which VoiceOver must be able to reach.
+        accessible={message.type !== "voice" && message.type !== "file"}
+        accessibilityRole={image ? "imagebutton" : undefined}
+        accessibilityLabel={image ? "Photo. Open" : undefined}
+        accessibilityActions={[{ name: "longpress", label: "React, reply or copy" }]}
+        onAccessibilityAction={onLongPress}
+        onLongPress={onLongPress}
+        delayLongPress={250}
+        onPress={image ? () => onOpenImage(image) : undefined}
+        style={{ maxWidth: "80%" }}
+      >
         <View
           style={[
             styles.bubble,
@@ -503,7 +520,7 @@ function Bubble({ message, mine, first, last, onLongPress, onOpenImage }: { mess
             // Voice notes sit on a light bubble either way, so the grey-and-blue levels read clearly.
             message.type === "voice" ? styles.voiceBubble : null,
             mine ? { borderBottomRightRadius: last ? 6 : 20 } : { borderBottomLeftRadius: last ? 6 : 20 },
-            image ? { padding: 4 } : null,
+            image ? { paddingHorizontal: 4, paddingVertical: 4 } : null,
             message.pending ? { opacity: 0.7 } : null,
           ]}
         >
@@ -528,7 +545,7 @@ function Bubble({ message, mine, first, last, onLongPress, onOpenImage }: { mess
           ) : message.type === "voice" && message.metadata?.audioUrl ? (
             <VoicePlayer uri={message.metadata.audioUrl} durationMs={message.metadata.durationMs} peaks={message.metadata.peaks} />
           ) : (
-            <Text selectable style={{ color: mine ? "#fff" : colors.ink, fontSize: 17, lineHeight: 23 }}>{message.content}</Text>
+            <Text style={{ color: mine ? "#fff" : colors.ink, fontSize: 17, lineHeight: 23 }}>{message.content}</Text>
           )}
         </View>
       </Pressable>
@@ -551,7 +568,7 @@ const styles = StyleSheet.create({
   orderBar: { gap: 10, marginHorizontal: space.md, marginTop: space.sm, padding: space.md, borderRadius: radius.lg, backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
   orderDot: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
   statePill: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.pill },
-  onlineDot: { position: "absolute", right: -1, bottom: -1, width: 11, height: 11, borderRadius: 6, backgroundColor: "#22c55e", borderWidth: 2, borderColor: colors.surface },
+  onlineDot: { position: "absolute", right: -1, bottom: -1, width: 11, height: 11, borderRadius: 6, backgroundColor: brand.liveBright, borderWidth: 2, borderColor: colors.surface },
   day: { alignSelf: "center", marginVertical: 12, fontSize: 13, fontWeight: "600", color: colors.muted },
   bubble: { paddingHorizontal: 15, paddingVertical: 10, borderRadius: 20, gap: 6 },
   mine: { backgroundColor: colors.bubbleMine },
@@ -571,11 +588,7 @@ const styles = StyleSheet.create({
   // Same shape, border and fill as `input`, so a voice note reads as part of the message field.
   voiceField: { flex: 1, height: 44, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 16, borderRadius: 22, backgroundColor: colors.bg, borderWidth: 1.5, borderColor: colors.borderStrong },
   recTime: { fontSize: 15, fontWeight: "600", color: colors.ink, fontVariant: ["tabular-nums"], minWidth: 36 },
-  recDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.danger },
   voiceBubble: { backgroundColor: colors.surface, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-  micLive: { backgroundColor: colors.danger, transform: [{ scale: 1.15 }] },
-  scrim: { flex: 1, backgroundColor: "rgba(10,20,30,0.35)", justifyContent: "flex-end" },
-  sheet: { backgroundColor: colors.surface, margin: space.md, marginBottom: 40, borderRadius: radius.xl, padding: space.lg, gap: space.md },
   reaction: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
   sheetRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 4, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
 });
@@ -583,19 +596,21 @@ const styles = StyleSheet.create({
 /** The recording dot: blue, gently pulsing. */
 function RecDot() {
   const o = useSharedValue(1);
+  const reduce = useReducedMotion();
   useEffect(() => {
-    o.value = withRepeat(withSequence(withTiming(0.3, { duration: 600 }), withTiming(1, { duration: 600 })), -1);
-  }, [o]);
+    if (!reduce) o.value = withRepeat(withSequence(withTiming(0.3, { duration: 600 }), withTiming(1, { duration: 600 })), -1);
+  }, [o, reduce]);
   const style = useAnimatedStyle(() => ({ opacity: o.value }));
-  return <Animated.View style={[{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent }, style]} />;
+  return <Animated.View style={[{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.danger }, style]} />;
 }
 
 /** A soft ring behind the mic that grows with how loud you are. */
 function LevelRing({ level }: { level: number }) {
   const scale = useSharedValue(1);
+  const reduce = useReducedMotion();
   useEffect(() => {
-    scale.value = withSpring(1 + level * 0.9, { damping: 12, stiffness: 200 });
-  }, [level, scale]);
+    if (!reduce) scale.value = withSpring(1 + level * 0.9, { damping: 12, stiffness: 200 });
+  }, [level, reduce, scale]);
   const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return <Animated.View pointerEvents="none" style={[{ position: "absolute", width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accent, opacity: 0.25 }, style]} />;
 }

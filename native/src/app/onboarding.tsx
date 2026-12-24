@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import { isObjectionable } from "@/lib/moderation";
-import { doc, getDoc, setDoc } from "firebase/firestore";
+import { doc, getDoc, getDocFromServer, setDoc } from "firebase/firestore";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { KeyboardAwareScrollView, KeyboardStickyView } from "react-native-keyboard-controller";
@@ -153,6 +153,9 @@ export default function Onboarding() {
     if (!user || !role) return;
     setSaving(true);
     try {
+      // setDoc below replaces the whole document, so never run it over an account that is already set up.
+      const existing = await getDocFromServer(doc(db, "users", user.uid));
+      if (existing.data()?.onboardingComplete) throw new Error("This account is already set up. Close and reopen SNOWD to continue.");
       const location = await geocodeAddress(home);
       let accountNumber = 1;
       try {

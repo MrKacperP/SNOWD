@@ -47,7 +47,7 @@ export default function Transactions() {
       },
       () => {
         setLoading(false);
-        setError("Some payment information couldn’t load. Pull down or reopen this page.");
+        setError("Some payment information couldn’t load. Reopen this page to try again.");
       },
     );
     const stopJ = onSnapshot(query(collection(db, "jobs"), where(field, "==", uid)), (snap) => setJobs(snap.docs.map((d) => ({ ...d.data(), id: d.id }) as Job)), () => {});
@@ -147,7 +147,7 @@ export default function Transactions() {
             <Chip key={value} label={value === "all" ? "All" : STATUS[value][0]} selected={filter === value} onPress={() => setFilter(value)} />
           ))}
         </View>
-        {!loading && !list.length ? (
+        {!loading && !error && !list.length ? (
           <Empty icon="wallet.pass" title={filter === "all" ? "Your payment history starts here" : `No ${STATUS[filter as Transaction["status"]]?.[0].toLowerCase()} payments`} body={filter === "all" ? "Completed jobs and receipts appear here automatically." : "Choose another filter to see more."} />
         ) : null}
         {list.length ? (

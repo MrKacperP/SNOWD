@@ -20,7 +20,7 @@ export default function Notifications() {
       <Stack.Screen options={{ title: "Updates", headerRight: () => (unread ? <Button title="Mark all read" variant="ghost" small onPress={() => void markAllRead()} /> : null) }} />
       <Screen contentStyle={{ gap: space.sm }}>
         <Notice text={error} />
-        {!loading && !items.length ? <Empty icon="bell" title="No updates yet" body="Job, message and payment updates will appear here." /> : null}
+        {!loading && !error && !items.length ? <Empty icon="bell" title="No updates yet" body="Job, message and payment updates will appear here." /> : null}
         {items.map((item) => {
           const view = presentNotification(item);
           const route = notificationRoute(item);

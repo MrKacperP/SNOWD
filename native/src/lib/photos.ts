@@ -3,7 +3,7 @@ import * as ImagePicker from "expo-image-picker";
 import { Alert, Linking } from "react-native";
 
 /** Explains why access is needed and offers a straight path to the app's page in Settings. */
-function askForSettings(title: string, message: string) {
+export function askForSettings(title: string, message: string) {
   Alert.alert(title, message, [
     { text: "Not now", style: "cancel" },
     { text: "Open Settings", onPress: () => void Linking.openSettings() },

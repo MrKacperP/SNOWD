@@ -28,7 +28,7 @@ export default function VerificationSettings() {
 
   const publicNote =
     state === "verified" && profile?.isAvailable === false
-      ? "Your ID is verified. Turn on availability from Home to appear in nearby searches."
+      ? "Your ID is verified. Open Home and you’ll appear in nearby searches."
       : state === "rejected"
         ? "Your previous submission was rejected. Review the feedback below and upload a new ID photo."
         : state === "missing"

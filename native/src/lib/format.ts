@@ -30,3 +30,6 @@ export const dayLabel = (value: unknown) => {
 
 export const initials = (name?: string) =>
   (name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("") || "?";
+
+/** Midnight today and the six days after it. Call it while rendering: a list made at launch goes stale overnight. */
+export const nextWeek = (now = new Date()) => Array.from({ length: 7 }, (_, i) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + i));

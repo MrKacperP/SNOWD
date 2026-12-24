@@ -7,6 +7,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { ds, family } from "~/lib/theme";
 import { WORDMARK } from "./brand";
 import { FuzzyPenguin } from "./FuzzyPenguin";
+import { Button } from "./ui";
 
 /** A beat of empty sky while the screen appears, then from under the screen to settled, then the words on top fade in. */
 const WAIT = 400;
@@ -93,7 +94,7 @@ export function PenguinCloseUp({ face = "hello", leave, onLeft, children }: { fa
  * once it has, it smiles, greets a signed-in person by name and ducks away to show their page.
  * Signed out, the welcome screen behind carries on with the same picture.
  */
-export function PenguinOpening({ loading, signedIn, name, onDone }: { loading: boolean; signedIn: boolean; name?: string; onDone: () => void }) {
+export function PenguinOpening({ loading, unreachable, onRetry, signedIn, name, onDone }: { loading: boolean; unreachable: boolean; onRetry: () => void; signedIn: boolean; name?: string; onDone: () => void }) {
   const insets = useSafeAreaInsets();
   const first = name?.trim().split(/\s+/)[0];
   return (
@@ -101,9 +102,10 @@ export function PenguinOpening({ loading, signedIn, name, onDone }: { loading: b
       {signedIn || loading ? (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "flex-end", gap: 14, paddingHorizontal: 32, paddingBottom: insets.bottom + 72 }}>
           <Image source={WORDMARK} style={{ width: 150, height: 31 }} contentFit="contain" />
-          <Text accessibilityRole={loading ? "progressbar" : "text"} accessibilityLiveRegion="polite" style={styles.line}>
-            {loading ? "Clearing the way…" : first ? `Welcome back, ${first}` : "Welcome back"}
+          <Text accessibilityRole={loading && !unreachable ? "progressbar" : "text"} accessibilityLiveRegion="polite" style={styles.line}>
+            {unreachable && loading ? "Can’t reach SNOWD. Check your connection." : loading ? "Clearing the way…" : first ? `Welcome back, ${first}` : "Welcome back"}
           </Text>
+          {unreachable && loading ? <Button title="Try again" onPress={onRetry} /> : null}
         </View>
       ) : null}
     </PenguinCloseUp>

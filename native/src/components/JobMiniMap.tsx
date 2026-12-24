@@ -5,7 +5,7 @@ import type { Job } from "@/lib/types";
 import { useAuth } from "~/context/auth";
 import { api } from "~/lib/api";
 import { distanceText, estimateTrip, sharedOperatorSpot, useOperatorPosition, type Point } from "~/lib/liveLocation";
-import { colors, radius, shadow, stepColor } from "~/lib/theme";
+import { brand, colors, radius, shadow, stepColor } from "~/lib/theme";
 import { ShovelPin, SNOWD_MAP, useMarkerRedraw } from "./MapStyle";
 import { Icon } from "./ui";
 
@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
   car: { width: 30, height: 30, borderRadius: 15, borderWidth: 3, borderColor: "#fff", alignItems: "center", justifyContent: "center", ...shadow, shadowOpacity: 0.25 },
   badge: { position: "absolute", maxWidth: "88%", flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#fff", paddingHorizontal: 11, paddingVertical: 6, borderRadius: radius.pill, ...shadow },
   badgeText: { fontWeight: "800", fontSize: 13 },
-  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#22c55e" },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: brand.liveBright },
 });
 
 /** Decodes a Google encoded polyline into map points. */

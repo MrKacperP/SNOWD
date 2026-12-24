@@ -42,13 +42,13 @@ export default function PropertyEditor() {
   const snapshot = () => JSON.stringify([address.address, address.city, address.province, address.postalCode, size, label, use, areaSqft, services, instructions]);
 
   // Fill the form once the record it edits is known.
-  const filled = useRef(false);
+  const [filled, setFilled] = useState(false);
   useEffect(() => {
-    if (filled.current) return;
+    if (filled) return;
     if (isHome && profile) {
       setAddress({ address: profile.address || "", city: profile.city || "", province: profile.province || "ON", postalCode: profile.postalCode || "", lat: profile.lat ?? null, lng: profile.lng ?? null });
       setSize((profile.propertyDetails?.propertySize as PropertySize) || "medium");
-      filled.current = true;
+      setFilled(true);
     } else if (!isHome && !loading) {
       if (existing) {
         setAddress({ address: existing.address, city: existing.city, province: existing.province, postalCode: existing.postalCode, lat: existing.lat ?? null, lng: existing.lng ?? null });
@@ -59,12 +59,13 @@ export default function PropertyEditor() {
         setServices(existing.serviceTypes?.length ? existing.serviceTypes : ["driveway"]);
         setInstructions(existing.instructions || "");
       }
-      filled.current = true;
+      setFilled(true);
     }
-  }, [isHome, profile, loading, existing]);
+  }, [filled, isHome, profile, loading, existing]);
+  // Runs after the filled-in form has rendered: taken any earlier, the empty form is the baseline and opening the page saves it.
   useEffect(() => {
-    if (filled.current && !baseline) setBaseline(snapshot());
-  }); // eslint-disable-line react-hooks/exhaustive-deps
+    if (filled) setBaseline(snapshot());
+  }, [filled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const dirty = id === "new" || (!!baseline && baseline !== snapshot());
 

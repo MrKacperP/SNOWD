@@ -34,18 +34,19 @@ function Alerts({ uid }: { uid: string }) {
 }
 
 function RootNavigator() {
-  const { user, profile, loading } = useAuth();
+  const { user, profile, loading, unreachable, retry } = useAuth();
   // Opening the app: the penguin pops up over everything, and leaves once the account has loaded.
   const [opening, setOpening] = useState(true);
   const opened = useCallback(() => setOpening(false), []);
-  if (loading && !opening) return <Loading message="Clearing the way…" />;
+  const stuck = loading && unreachable;
+  if (loading && !opening && !stuck) return <Loading message="Clearing the way…" />;
   const signedIn = !!user;
   const ready = signedIn && (!!profile?.onboardingComplete || profile?.role === "admin" || user?.email?.toLowerCase() === "kacperprymicz@gmail.com");
   return (
     // Left/right padding keeps every screen clear of a status bar on the side of the screen (e.g. iPhone Duo).
     <SafeAreaView edges={["left", "right"]} style={{ flex: 1, backgroundColor: colors.bg }}>
       {loading ? null : (
-      <Stack screenOptions={{ contentStyle: { backgroundColor: colors.bg }, headerTintColor: colors.accent, headerBackButtonDisplayMode: "minimal" }}>
+      <Stack screenOptions={{ contentStyle: { backgroundColor: colors.bg }, headerTintColor: colors.accent, headerTitleStyle: { color: colors.ink }, headerBackButtonDisplayMode: "minimal" }}>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="login" options={{ headerShown: false }} />
         </Stack.Protected>
@@ -72,7 +73,7 @@ function RootNavigator() {
       </Stack>
       )}
       {ready && user && !loading ? <Alerts uid={user.uid} /> : null}
-      {opening ? <PenguinOpening loading={loading} signedIn={signedIn} name={profile?.displayName || user?.displayName || undefined} onDone={opened} /> : null}
+      {opening || stuck ? <PenguinOpening loading={loading} unreachable={unreachable} onRetry={retry} signedIn={signedIn} name={profile?.displayName || user?.displayName || undefined} onDone={opened} /> : null}
     </SafeAreaView>
   );
 }

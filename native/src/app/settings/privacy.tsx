@@ -25,7 +25,7 @@ export default function Privacy() {
           <Text style={type.callout}>Only the photos you pick are uploaded. The camera is used only when you choose to take a photo.</Text>
         </Card>
         <Group>
-          <Row icon="gearshape.fill" label="Open iPhone Settings" onPress={() => void Linking.openSettings()} last />
+          <Row icon="gearshape.fill" label="Open phone Settings" onPress={() => void Linking.openSettings()} last />
         </Group>
 
         <SectionTitle>Payments & policies</SectionTitle>

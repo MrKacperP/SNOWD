@@ -37,7 +37,7 @@ export default function Posts() {
         <Notice text={error} />
         {loading ? <CardSkeletons count={2} /> : null}
 
-        {!loading && !posts.length ? (
+        {!loading && !error && !posts.length ? (
           <Empty
             icon="megaphone"
             title="No job posts yet"

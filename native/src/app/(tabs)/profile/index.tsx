@@ -109,7 +109,7 @@ export default function Profile() {
     <>
       <Stack.Screen options={{ headerShown: false }} />
       <SwipeTabs tab="/profile">
-        <Screen scrollY={scrollY} {...snap} contentInsetAdjustmentBehavior="never" contentStyle={{ padding: 0, gap: space.lg, paddingBottom: insets.bottom + 90 }}>
+        <Screen scrollY={scrollY} scrimFrom={230} {...snap} contentInsetAdjustmentBehavior="never" contentStyle={{ padding: 0, gap: space.lg, paddingBottom: insets.bottom + 90 }}>
           {/* Centred: photo, name, city, role and join year. The photo opens large on a tap or a pull down, and
               goes into the Dynamic Island on the way up; the camera changes it. Shovelers get a stats card. */}
           <ProfileHeader
@@ -149,7 +149,8 @@ export default function Profile() {
             <Text style={styles.meta} numberOfLines={1}>{operator ? "Shoveler" : "Customer"}{since ? ` · Joined ${since}` : ""}</Text>
           </ProfileHeader>
 
-          <View style={{ paddingHorizontal: space.lg, gap: space.lg }}>
+          {/* Without the stats card the first heading would sit on the header's blue; keep it on the light part. */}
+          <View style={{ paddingHorizontal: space.lg, paddingTop: stats ? 0 : space.md, gap: space.lg }}>
             {(profile?.role === "admin" || user?.email?.toLowerCase() === "kacperprymicz@gmail.com") ? <Button title="Open admin dashboard" icon="list.clipboard" onPress={() => go("/admin")} /> : null}
             {/* Shovelers: see your page the way customers do. */}
             {operator ? <Button title="View public profile" icon="eye" variant="secondary" onPress={() => go(`/operator/${uid}`)} /> : null}
@@ -181,7 +182,8 @@ export default function Profile() {
                 </Pressable>
               }
             >
-              Personal details
+              {/* Darker than other headings: without the stats card it still sits on the header's fading blue. */}
+              <Text style={{ color: colors.ink }}>Personal details</Text>
             </SectionTitle>
             <Group>
               <Row icon="person.fill" label="Name" value={profile?.displayName || "Add"} onPress={() => go("/settings/account")} />
@@ -211,7 +213,7 @@ export default function Profile() {
             <SectionTitle>Account</SectionTitle>
             <Group>
               <Row icon="creditcard.fill" label={operator ? "Payouts" : "Payments"} value={operator ? payouts : undefined} onPress={() => go(operator ? "/settings/payments" : "/settings/transactions")} />
-              <Row icon="checkmark.shield.fill" label="Verification" value={verified && !transcript ? "Add transcript" : verification} onPress={() => go("/settings/verification")} />
+              <Row icon="checkmark.shield.fill" label="Verification" value={operator && verified && !transcript ? "Add transcript" : verification} onPress={() => go("/settings/verification")} />
               <Row icon="bell.fill" label="Notifications" onPress={() => go("/settings/email")} />
               <Row icon="paintbrush.fill" label="Appearance" onPress={() => go("/settings/appearance")} last />
             </Group>

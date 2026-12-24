@@ -46,7 +46,7 @@ export default function PersonScreen() {
   return (
     <>
       <Stack.Screen options={{ headerShown: false, title: name }} />
-      <Screen scrollY={scrollY} {...snap} contentInsetAdjustmentBehavior="never" contentStyle={{ padding: 0, gap: space.lg }}>
+      <Screen scrollY={scrollY} scrimFrom={230} {...snap} contentInsetAdjustmentBehavior="never" contentStyle={{ padding: 0, gap: space.lg }}>
         <ProfileHeader scrollY={scrollY} uri={person?.logoUrl || person?.avatar} name={name} onBack={() => (router.canGoBack() ? router.back() : router.replace("/messages"))}>
           <Text accessibilityRole="header" style={{ color: "#fff", fontSize: 24, fontWeight: "800", textAlign: "center", marginTop: 6 }}>{name}</Text>
           <Text style={{ color: "rgba(255,255,255,0.85)", fontSize: 15 }}>

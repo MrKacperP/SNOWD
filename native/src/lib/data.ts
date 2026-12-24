@@ -8,6 +8,9 @@ import { fetchContacts, getPublicProfile } from "./publicProfiles";
 export type Person = Partial<OperatorProfile> & { uid: string; displayName: string };
 
 /** Live list of the user's chats, newest activity first. Merged per-order chats are hidden. */
+/** Firestore answers "empty" from its cache when it can't reach the server; that isn't "you have none". */
+const unreachable = (snap: { empty: boolean; metadata: { fromCache: boolean } }) => snap.empty && snap.metadata.fromCache;
+
 export function useChats(uid?: string) {
   const [chats, setChats] = useState<Chat[]>([]);
   const [loading, setLoading] = useState(true);
@@ -17,12 +20,13 @@ export function useChats(uid?: string) {
     if (!uid) return;
     return onSnapshot(
       query(collection(db, "chats"), where("participants", "array-contains", uid)),
+      { includeMetadataChanges: true }, // so the "couldn’t load" note clears itself on reconnecting
       (snap) => {
         const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }) as Chat).filter((c) => !c.mergedInto);
         list.sort((a, b) => dateMillis(b.lastActivityTime || b.lastMessageTime || b.createdAt) - dateMillis(a.lastActivityTime || a.lastMessageTime || a.createdAt));
         setChats(list);
         setLoading(false);
-        setError("");
+        setError(unreachable(snap) ? "Couldn’t load your conversations. Check your connection, then pull to try again." : "");
       },
       () => {
         setLoading(false);
@@ -75,25 +79,31 @@ export function useChatsById(ids: string[]) {
 export function useJobs(uid?: string, role?: string) {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [key, setKey] = useState(0);
   useEffect(() => {
     if (!uid || !role) return;
     return onSnapshot(
       query(collection(db, "jobs"), where(role === "operator" ? "operatorId" : "clientId", "==", uid)),
+      { includeMetadataChanges: true }, // so the "couldn’t load" note clears itself on reconnecting
       (snap) => {
         const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }) as Job);
         list.sort((a, b) => dateMillis(b.updatedAt || b.createdAt) - dateMillis(a.updatedAt || a.createdAt));
         setJobs(list);
         setLoading(false);
+        setError(unreachable(snap) ? "Couldn’t load your orders. Check your connection, then pull to try again." : "");
       },
-      () => setLoading(false),
+      () => {
+        setLoading(false);
+        setError("Couldn’t load your orders. Pull to try again.");
+      },
     );
   }, [uid, role, key]);
   const reload = useCallback(() => {
     peopleCache.clear();
     setKey((k) => k + 1);
   }, []);
-  return { jobs, loading, reload };
+  return { jobs, loading, error, reload };
 }
 
 export function useJob(jobId?: string) {
@@ -165,9 +175,10 @@ export function usePeople(uids: string[]) {
     Promise.all(
       ids.map(async (uid) => {
         if (peopleCache.has(uid)) return peopleCache.get(uid)!;
-        const [profile, contact] = await Promise.all([getPublicProfile(uid).catch(() => null), contacts.then((all) => all[uid])]);
+        const [profile, contact] = await Promise.all([getPublicProfile(uid).catch(() => undefined), contacts.then((all) => all[uid])]);
         const person = { uid, displayName: "SNOWD member", ...(profile || {}), ...(contact?.phone ? { phone: contact.phone } : {}) } as Person;
-        peopleCache.set(uid, person);
+        // undefined = the load failed (offline): leave it out, so the next screen tries again.
+        if (profile !== undefined) peopleCache.set(uid, person);
         return person;
       }),
     ).then((list) => {

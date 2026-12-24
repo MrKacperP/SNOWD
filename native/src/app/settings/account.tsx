@@ -27,7 +27,6 @@ export default function AccountSettings() {
   const [saving, setSaving] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [error, setError] = useState("");
-  const [saved, setSaved] = useState("");
 
   // Fill the form once per account so live profile updates never overwrite typing.
   const owner = useRef<string | null>(null);
@@ -49,7 +48,6 @@ export default function AccountSettings() {
 
   const save = async () => {
     setError("");
-    setSaved("");
     // Same rules as signup: Sign in with Apple members needn't give a name, and only shovelers must give a phone.
     const appleUser = !!user?.providerData.some((p) => p.providerId === "apple.com");
     const digits = phone.replace(/\D/g, "").length;
@@ -70,7 +68,6 @@ export default function AccountSettings() {
         told.current = true;
         notifyAdmin({ type: "profile_saved", message: `Profile updated by ${name.trim() || profile?.email}`, uid, meta: { name: name.trim(), email: profile?.email || "" } });
       }
-      setSaved("Your details are saved.");
     } catch {
       setError("Couldn’t save your changes. Check your connection and try again.");
     } finally {
@@ -95,7 +92,7 @@ export default function AccountSettings() {
   const removePhoto = () =>
     Alert.alert("Remove profile photo?", "", [
       { text: "Cancel", style: "cancel" },
-      { text: "Remove", style: "destructive", onPress: () => void updateDoc(doc(db, "users", uid), { avatar: deleteField() }).catch(() => {}) },
+      { text: "Remove", style: "destructive", onPress: () => void updateDoc(doc(db, "users", uid), { avatar: deleteField() }).catch(() => Alert.alert("Couldn’t remove photo", "Check your connection and try again.")) },
     ]);
 
   // Saves on its own a moment after each change; no save button.

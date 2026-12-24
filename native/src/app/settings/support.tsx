@@ -3,11 +3,12 @@ import { Image } from "expo-image";
 import { Stack } from "expo-router";
 import { addDoc, collection, doc, limit, onSnapshot, orderBy, query, serverTimestamp, Timestamp, updateDoc, writeBatch } from "firebase/firestore";
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, Alert, FlatList, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, FlatList, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import Animated, { interpolate, useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, Loading } from "~/components/ui";
+import { PhotoViewer } from "~/components/Sheets";
 import { useAuth } from "~/context/auth";
 import { useJobs } from "~/lib/data";
 import { db } from "~/lib/firebase";
@@ -120,8 +121,10 @@ export default function Support() {
     if (id !== "safety") return void startTopic(id);
     Alert.alert("Are you safe right now?", "If anyone is in danger, call 911 first. Otherwise, call us or tell us what happened in a message.", [
       { text: "Call 911", style: "destructive", onPress: () => void Linking.openURL("tel:911") },
-      { text: "Call SNOWD", onPress: callSupport },
-      { text: "Send a message", style: "cancel", onPress: () => void startTopic("safety") },
+      { text: "Send a message", onPress: () => void startTopic("safety") },
+      // Android shows three buttons at most, and the call button is also on the screen behind this.
+      ...(Platform.OS === "ios" ? [{ text: "Call SNOWD", onPress: callSupport }] : []),
+      { text: "Not now", style: "cancel" },
     ]);
   };
 
@@ -422,14 +425,7 @@ function Conversation({ uid, chatId, messages, chat, topic, name, role }: { uid:
         </Animated.View>
       </Animated.View>
 
-      <Modal visible={!!viewer} transparent animationType="fade" onRequestClose={() => setViewer("")}>
-        <Pressable accessibilityLabel="Close photo" style={{ flex: 1, backgroundColor: "#000" }} onPress={() => setViewer("")}>
-          <Image source={{ uri: viewer }} style={{ flex: 1 }} contentFit="contain" />
-          <View style={{ position: "absolute", top: insets.top + 12, right: 20 }}>
-            <Icon name="xmark.circle.fill" size={30} color="#fff" />
-          </View>
-        </Pressable>
-      </Modal>
+      <PhotoViewer uri={viewer} onClose={() => setViewer("")} />
     </>
   );
 }

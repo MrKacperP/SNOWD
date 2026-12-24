@@ -1,7 +1,7 @@
 import { Stack, useFocusEffect, useRouter } from "expo-router";
 import { doc, updateDoc } from "firebase/firestore";
 import { useCallback, useState } from "react";
-import { Alert, RefreshControl, Text, View } from "react-native";
+import { Alert, RefreshControl, Text } from "react-native";
 import { profileLocation, propertyUse } from "@/lib/serviceLocations";
 import { PROPERTY_USES, type ClientProfile } from "@/lib/types";
 import { Button, Card, Empty, Group, Notice, PhotoGrid, Row, Screen, SectionTitle } from "~/components/ui";
@@ -65,7 +65,7 @@ export default function PropertiesSettings() {
 
         <SectionTitle>Other properties</SectionTitle>
         <Notice text={error} />
-        {!loading && !properties.length ? (
+        {!loading && !error && !properties.length ? (
           <Card>
             <Empty icon="building.2" title="No other properties yet" body="Save rentals, a cottage or your business so you can book clearing there in a tap." action={<Button title="Add a property" icon="plus" small onPress={() => router.push("/settings/property?id=new")} />} />
           </Card>

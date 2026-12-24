@@ -9,9 +9,10 @@ import Animated, { useAnimatedScrollHandler, useSharedValue } from "react-native
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { isClientWithinOperatorRadius } from "@/lib/operatorDiscovery";
 import { SERVICE_LABELS, type ClientProfile, type OperatorProfile } from "@/lib/types";
-import { Badge, Button, Card, Icon, Loading, Notice } from "~/components/ui";
+import { Badge, Button, Card, Icon, Loading, Notice, StatusScrim } from "~/components/ui";
 import { useAuth } from "~/context/auth";
 import { db } from "~/lib/firebase";
+import { PhotoViewer } from "~/components/Sheets";
 import { getPublicProfile } from "~/lib/publicProfiles";
 import { useBlocked, useSafety } from "~/lib/safety";import { money } from "~/lib/format";
 import { quoteFor } from "~/lib/operators";
@@ -26,6 +27,7 @@ export default function OperatorScreen() {
   const { policy } = useMarketplacePolicy(API_URL);
   const [operator, setOperator] = useState<OperatorProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [photo, setPhoto] = useState("");
   const safety = useSafety();
   const blocked = useBlocked(uid || "");
   const scrollY = useSharedValue(0);
@@ -38,11 +40,12 @@ export default function OperatorScreen() {
     if (!uid) return;
     getPublicProfile(uid)
       .then((found) => setOperator(found ? { ...found, uid } : null))
+      .catch(() => setOperator(null))
       .finally(() => setLoading(false));
   }, [uid]);
 
   if (loading) return <Loading />;
-  if (!operator) return <View style={{ padding: space.xl, paddingTop: insets.top + 60 }}><Notice text="This profile isn’t available." /></View>;
+  if (!operator) return <View style={{ padding: space.xl, paddingTop: insets.top + 60 }}><Notice text="This profile isn’t available right now. Go back and try again." /></View>;
 
   const name = operator.businessName || operator.displayName;
   const quote = quoteFor(operator, profile, undefined, policy);
@@ -114,20 +117,22 @@ export default function OperatorScreen() {
             ]
               .filter(([, value]) => Number(value) > 0)
               .map(([label, value]) => (
-                <View key={String(label)} style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                <View key={String(label)} style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
                   <Text style={type.body}>{label}</Text>
                   <Text style={[type.headline, { fontVariant: ["tabular-nums"] }]}>{money(Number(value))}</Text>
                 </View>
               ))}
-            <Text style={type.caption}>Services: {(operator.serviceTypes || []).map((s) => SERVICE_LABELS[s] || s).join(", ")}</Text>
+            <Text style={type.caption}>Services: {[...new Set((operator.serviceTypes || []).map((s) => SERVICE_LABELS[s] || s))].join(", ")}</Text>
           </Card>
 
           {operator.portfolioPhotos?.length ? (
             <View style={{ gap: space.sm }}>
               <Text style={type.headline}>Recent work</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-                {operator.portfolioPhotos.map((uri) => (
-                  <Image key={uri} source={{ uri }} style={{ width: 160, height: 120, borderRadius: radius.md }} contentFit="cover" />
+                {operator.portfolioPhotos.map((uri, i) => (
+                  <Pressable key={uri} accessibilityRole="imagebutton" accessibilityLabel={`Photo ${i + 1} of ${name}’s work`} onPress={() => setPhoto(uri)}>
+                    <Image source={{ uri }} style={{ width: 160, height: 120, borderRadius: radius.md }} contentFit="cover" transition={150} />
+                  </Pressable>
                 ))}
               </ScrollView>
             </View>
@@ -145,6 +150,7 @@ export default function OperatorScreen() {
           ) : null}
         </View>
       </Animated.ScrollView>
+      <StatusScrim scrollY={scrollY} from={230} />
 
       {client ? (
         <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: insets.bottom + space.sm, backgroundColor: colors.surface, borderTopWidth: 0.5, borderTopColor: colors.border, flexDirection: "row", alignItems: "center", gap: space.lg }}>
@@ -155,6 +161,7 @@ export default function OperatorScreen() {
           <Button title="Request" icon="calendar.badge.plus" disabled={!serves} style={{ flex: 1 }} onPress={() => router.push(`/book/${operator.uid}`)} />
         </View>
       ) : null}
+      <PhotoViewer uri={photo} label={`${name}’s work`} onClose={() => setPhoto("")} />
     </View>
   );
 }

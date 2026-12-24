@@ -97,7 +97,7 @@ export function ProfileHeader({ scrollY, uri, name, tone, footer, onBack, right,
   const fadeImage = `linear-gradient(180deg, ${tint}00 0%, ${tint} ${((openH * 0.38) / fadeH) * 100}%, ${tint} ${((openH * 0.5) / fadeH) * 100}%, ${tint}00 100%)`;
 
   return (
-    <TabHeader tone={tone} footer={footer}>
+    <TabHeader tone={tone} footer={footer} fade="long">
       {onBack ? (
         <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={8} onPress={onBack} style={[styles.back, { top }]}>
           <Icon name="chevron.left" size={19} color="#fff" weight="bold" />

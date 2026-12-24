@@ -2,9 +2,10 @@ import { useRouter } from "expo-router";
 import type { SymbolViewProps } from "expo-symbols";
 import { useMemo, type ReactNode } from "react";
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
+import Animated, { FadeIn, FadeInDown, FadeOut, FadeOutDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Chat, Job } from "@/lib/types";
+import { SHEET_EXIT_MS, useLingering } from "~/lib/useLingering";
 import { isOpenOrder, orderActionNeeded, orderLabel, scheduleText } from "@/lib/workOrders";
 import { useAuth } from "~/context/auth";
 import { personName, usePeople } from "~/lib/data";
@@ -23,14 +24,15 @@ const previewText = (text?: string) =>
  */
 export function TabQuickMenu({ tab, onClose, jobs, chats }: { tab: QuickTab | null; onClose: () => void; jobs: Job[]; chats: Chat[] }) {
   const insets = useSafeAreaInsets();
+  const mounted = useLingering(!!tab);
   return (
-    <Modal visible={!!tab} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
       {tab ? (
         <View style={StyleSheet.absoluteFill}>
-          <Animated.View entering={FadeIn.duration(160)} style={StyleSheet.absoluteFill}>
+          <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(SHEET_EXIT_MS)} style={StyleSheet.absoluteFill}>
             <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(11,26,107,0.28)" }]} />
           </Animated.View>
-          <Animated.View entering={FadeInDown.springify().damping(18).stiffness(220)} style={[styles.card, depth.high, { bottom: insets.bottom + 78 }]}>
+          <Animated.View entering={FadeInDown.springify().damping(18).stiffness(220)} exiting={FadeOutDown.duration(SHEET_EXIT_MS)} style={[styles.card, depth.high, { bottom: insets.bottom + 78 }]}>
             {tab === "profile" ? <ProfileMenu onClose={onClose} /> : null}
             {tab === "jobs" ? <OrdersMenu onClose={onClose} jobs={jobs} /> : null}
             {tab === "messages" ? <MessagesMenu onClose={onClose} chats={chats} jobs={jobs} /> : null}
@@ -110,10 +112,10 @@ function ProfileMenu({ onClose }: { onClose: () => void }) {
         tint={colors.danger}
         last
         onPress={() => {
-          onClose();
+          // Ask on top of the menu: iOS drops an alert shown while a modal is closing.
           Alert.alert("Sign out?", "You can sign back in any time. Your orders and messages are kept.", [
-            { text: "Cancel", style: "cancel" },
-            { text: "Sign out", style: "destructive", onPress: () => void signOut() },
+            { text: "Cancel", style: "cancel", onPress: onClose },
+            { text: "Sign out", style: "destructive", onPress: () => { onClose(); void signOut(); } },
           ]);
         }}
       />

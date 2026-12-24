@@ -1,6 +1,6 @@
 import * as Location from "expo-location";
 import { useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { CANADIAN_PROVINCES } from "@/lib/types";
 import { colors, type } from "~/lib/theme";
 import { Button, Chip, Field, Notice } from "./ui";
@@ -79,11 +79,11 @@ export function AddressFields({ value, onChange, showLocate = true }: { value: A
       <Field label="City" value={value.city} onChangeText={(city) => set({ city })} textContentType="addressCity" placeholder="Mississauga" />
       <View style={{ gap: 6 }}>
         <Text style={{ fontSize: 14, fontWeight: "600", color: colors.ink }}>Province</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {CANADIAN_PROVINCES.map((p) => (
             <Chip key={p.code} label={p.code} selected={value.province === p.code} onPress={() => set({ province: p.code })} />
           ))}
-        </ScrollView>
+        </View>
         <Text style={type.caption}>{CANADIAN_PROVINCES.find((p) => p.code === value.province)?.name || "Choose your province"}</Text>
       </View>
       <Field label="Postal code" value={value.postalCode} onChangeText={(postalCode) => set({ postalCode: postalCode.toUpperCase() })} autoCapitalize="characters" maxLength={7} textContentType="postalCode" placeholder="L5B 1M2" />
